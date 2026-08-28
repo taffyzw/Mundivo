@@ -1,0 +1,1187 @@
+import React, { createContext, useContext, useState, useEffect } from 'react';
+import {
+  User,
+  UserRole,
+  UserAccountStatus,
+  VerificationStatus,
+  InvestmentOpportunity,
+  OpportunityModerationStatus,
+  InvestorCard,
+  Match,
+  Product,
+  ProductModerationStatus,
+  ProductInquiry,
+  InvestmentPledge,
+  Notification,
+  VerificationRequest,
+  ReportItem,
+  ReportStatus,
+  Message,
+  FarmAIChatMessage,
+  AuditLog,
+  AdminAnnouncement,
+  AdminPlatformSettings,
+  FarmAiMetric,
+} from '../types';
+import {
+  DEMO_USERS,
+  DEMO_OPPORTUNITIES,
+  DEMO_INVESTOR_CARDS,
+  DEMO_MATCHES,
+  DEMO_PRODUCTS,
+  DEMO_MESSAGES,
+  DEMO_NOTIFICATIONS,
+  DEMO_VERIFICATION_REQUESTS,
+  DEMO_REPORTS,
+  DEMO_AUDIT_LOGS,
+  DEMO_ANNOUNCEMENTS,
+  DEFAULT_PLATFORM_SETTINGS,
+  DEMO_FARM_AI_METRICS,
+} from '../data/mockData';
+
+interface AppContextType {
+  currentUser: User;
+  currentRole: UserRole;
+  setCurrentUser: (user: User) => void;
+  switchUserRole: (role: UserRole) => void;
+  activeTab: string;
+  setActiveTab: (tab: string) => void;
+  
+  // Opportunities & Swipes (for Investors)
+  opportunities: InvestmentOpportunity[];
+  setOpportunities: React.Dispatch<React.SetStateAction<InvestmentOpportunity[]>>;
+  activeSwipeIndex: number;
+  handleSwipe: (direction: 'like' | 'pass', opportunity: InvestmentOpportunity) => void;
+  resetSwipes: () => void;
+
+  // Potential Investors & Swipes (for Farmers)
+  investorCards: InvestorCard[];
+  setInvestorCards: React.Dispatch<React.SetStateAction<InvestorCard[]>>;
+  activeInvestorSwipeIndex: number;
+  handleInvestorSwipe: (direction: 'like' | 'pass', investor: InvestorCard) => void;
+  resetInvestorSwipes: () => void;
+  selectedInvestor: InvestorCard | null;
+  setSelectedInvestor: (investor: InvestorCard | null) => void;
+  
+  // Matches
+  matches: Match[];
+  currentMatchModal: Match | null;
+  setCurrentMatchModal: (match: Match | null) => void;
+  
+  // Modals & Selected items
+  selectedOpportunity: InvestmentOpportunity | null;
+  setSelectedOpportunity: (opp: InvestmentOpportunity | null) => void;
+  selectedProduct: Product | null;
+  setSelectedProduct: (prod: Product | null) => void;
+  isProductUploadOpen: boolean;
+  setIsProductUploadOpen: (open: boolean) => void;
+  isAuthModalOpen: boolean;
+  setIsAuthModalOpen: (open: boolean) => void;
+  isReportModalOpen: boolean;
+  setIsReportModalOpen: (open: boolean) => void;
+  reportTarget: { type: 'product' | 'opportunity' | 'user'; id: string; name: string } | null;
+  openReportModal: (target: { type: 'product' | 'opportunity' | 'user'; id: string; name: string }) => void;
+  isPledgeModalOpen: boolean;
+  setIsPledgeModalOpen: (open: boolean) => void;
+  
+  // Products & Inquiries
+  products: Product[];
+  addProduct: (product: Omit<Product, 'id' | 'createdAt'>) => void;
+  inquiries: ProductInquiry[];
+  createInquiry: (inquiry: Omit<ProductInquiry, 'id' | 'createdAt' | 'status'>) => void;
+  
+  // Pledges / Investments
+  pledges: InvestmentPledge[];
+  createPledge: (amount: number, opportunity: InvestmentOpportunity, notes?: string) => void;
+  
+  // Messages & Active Thread
+  messages: Record<string, Message[]>;
+  activeThreadId: string | null;
+  setActiveThreadId: (id: string | null) => void;
+  sendMessage: (threadId: string, text: string, image?: string) => void;
+  
+  // Notifications
+  notifications: Notification[];
+  markNotificationAsRead: (id: string) => void;
+  unreadNotificationsCount: number;
+  
+  // Admin & Verification
+  allUsers: User[];
+  updateUserStatus: (userId: string, status: UserAccountStatus, reason?: string) => void;
+  updateUserVerification: (userId: string, status: VerificationStatus, badge?: string) => void;
+  verificationRequests: VerificationRequest[];
+  handleVerificationAction: (id: string, status: 'approved' | 'rejected', reason?: string) => void;
+  requestMoreVerificationInfo: (id: string, notes: string) => void;
+  reports: ReportItem[];
+  handleReportAction: (id: string, status: ReportStatus, resolutionAction?: string, note?: string) => void;
+  submitVerificationDoc: (docType: string, docNumber: string, fileName: string) => void;
+  submitReport: (reason: any, description: string) => void;
+  
+  // Admin Moderation
+  moderateOpportunity: (oppId: string, status: OpportunityModerationStatus, notes?: string) => void;
+  moderateProduct: (prodId: string, status: ProductModerationStatus, notes?: string) => void;
+  
+  // Admin Logs, Announcements, Settings, Section
+  auditLogs: AuditLog[];
+  addAuditLog: (action: string, category: AuditLog['category'], targetType: string, targetId: string, targetName: string, details?: string) => void;
+  announcements: AdminAnnouncement[];
+  sendAnnouncement: (title: string, message: string, audience: 'all' | 'farmers' | 'investors' | 'buyers') => void;
+  platformSettings: AdminPlatformSettings;
+  updatePlatformSettings: (settings: Partial<AdminPlatformSettings>) => void;
+  farmAiMetrics: FarmAiMetric;
+  adminActiveSection: string;
+  setAdminActiveSection: (section: string) => void;
+  
+  // Farm AI Chat
+  aiMessages: FarmAIChatMessage[];
+  isAiLoading: boolean;
+  sendAiMessage: (message: string, imageBase64?: string) => Promise<void>;
+  clearAiChat: () => void;
+  
+  // Toast notifications
+  toast: { message: string; type: 'success' | 'info' | 'warning' | 'error' } | null;
+  showToast: (message: string, type?: 'success' | 'info' | 'warning' | 'error') => void;
+  
+  // Filter states
+  opportunityFilters: {
+    sector: string;
+    province: string;
+    risk: string;
+    minReturn: number;
+  };
+  setOpportunityFilters: React.Dispatch<React.SetStateAction<{
+    sector: string;
+    province: string;
+    risk: string;
+    minReturn: number;
+  }>>;
+}
+
+const AppContext = createContext<AppContextType | undefined>(undefined);
+
+export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  // All Users directory with account statuses
+  const [allUsers, setAllUsers] = useState<User[]>(() => {
+    const saved = localStorage.getItem('farmvest_users_db');
+    if (saved) {
+      try {
+        return JSON.parse(saved);
+      } catch (e) {
+        console.warn('Failed parsing users db', e);
+      }
+    }
+    return DEMO_USERS.map(u => ({
+      ...u,
+      status: u.status || 'active',
+      accountStatus: u.accountStatus || 'active',
+      matchCount: u.role === 'farmer' ? 3 : u.role === 'investor' ? 5 : 2,
+      marketplaceListingsCount: u.role === 'farmer' ? 2 : 0,
+      investmentsCount: u.role === 'investor' ? 4 : 0,
+      lastActive: 'Just now',
+    }));
+  });
+
+  // Current user state
+  const [currentUser, setCurrentUser] = useState<User>(() => {
+    const saved = localStorage.getItem('farmvest_user');
+    return saved ? JSON.parse(saved) : DEMO_USERS[0]; // Default: Tendai Moyo (Farmer)
+  });
+
+  const [currentRole, setCurrentRole] = useState<UserRole>(currentUser.role);
+  const [activeTab, setActiveTab] = useState<string>('home');
+  const [adminActiveSection, setAdminActiveSection] = useState<string>('dashboard');
+  
+  const [opportunities, setOpportunities] = useState<InvestmentOpportunity[]>(() => {
+    const saved = localStorage.getItem('farmvest_opportunities');
+    return saved ? JSON.parse(saved) : DEMO_OPPORTUNITIES;
+  });
+
+  const [activeSwipeIndex, setActiveSwipeIndex] = useState<number>(0);
+  const [investorCards, setInvestorCards] = useState<InvestorCard[]>(() => {
+    const saved = localStorage.getItem('farmvest_investor_cards');
+    return saved ? JSON.parse(saved) : DEMO_INVESTOR_CARDS;
+  });
+  const [activeInvestorSwipeIndex, setActiveInvestorSwipeIndex] = useState<number>(0);
+  const [selectedInvestor, setSelectedInvestor] = useState<InvestorCard | null>(null);
+
+  const [matches, setMatches] = useState<Match[]>(() => {
+    const saved = localStorage.getItem('farmvest_matches');
+    return saved ? JSON.parse(saved) : DEMO_MATCHES;
+  });
+
+  const [currentMatchModal, setCurrentMatchModal] = useState<Match | null>(null);
+  const [selectedOpportunity, setSelectedOpportunity] = useState<InvestmentOpportunity | null>(null);
+  const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
+  const [isProductUploadOpen, setIsProductUploadOpen] = useState(false);
+  const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
+  const [isReportModalOpen, setIsReportModalOpen] = useState(false);
+  const [reportTarget, setReportTarget] = useState<{ type: 'product' | 'opportunity' | 'user'; id: string; name: string } | null>(null);
+  const [isPledgeModalOpen, setIsPledgeModalOpen] = useState(false);
+
+  const [products, setProducts] = useState<Product[]>(() => {
+    const saved = localStorage.getItem('farmvest_products');
+    return saved ? JSON.parse(saved) : DEMO_PRODUCTS;
+  });
+
+  const [inquiries, setInquiries] = useState<ProductInquiry[]>(() => {
+    const saved = localStorage.getItem('farmvest_inquiries');
+    return saved ? JSON.parse(saved) : [];
+  });
+
+  const [pledges, setPledges] = useState<InvestmentPledge[]>(() => {
+    const saved = localStorage.getItem('farmvest_pledges');
+    return saved ? JSON.parse(saved) : [
+      {
+        id: 'pledge_init_1',
+        investorId: 'user_investor_1',
+        investorName: 'Simba Makoni',
+        investorAvatar: 'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?w=300&auto=format&fit=crop&q=80',
+        opportunityId: 'opp_1',
+        farmName: 'Green Valley Commercial Farm',
+        amount: 5000,
+        currency: 'USD',
+        projectedReturnPercent: 17.5,
+        durationMonths: 10,
+        status: 'pledged',
+        pledgeDate: '2024-10-22',
+        notes: 'Targeting Summer Maize input financing round.',
+      }
+    ];
+  });
+
+  const [messages, setMessages] = useState<Record<string, Message[]>>(() => {
+    const saved = localStorage.getItem('farmvest_messages');
+    return saved ? JSON.parse(saved) : DEMO_MESSAGES;
+  });
+
+  const [activeThreadId, setActiveThreadId] = useState<string | null>('match_1');
+
+  const [notifications, setNotifications] = useState<Notification[]>(() => {
+    const saved = localStorage.getItem('farmvest_notifications');
+    return saved ? JSON.parse(saved) : DEMO_NOTIFICATIONS;
+  });
+
+  const [verificationRequests, setVerificationRequests] = useState<VerificationRequest[]>(() => {
+    const saved = localStorage.getItem('farmvest_verifications');
+    return saved ? JSON.parse(saved) : DEMO_VERIFICATION_REQUESTS;
+  });
+
+  const [reports, setReports] = useState<ReportItem[]>(() => {
+    const saved = localStorage.getItem('farmvest_reports');
+    return saved ? JSON.parse(saved) : DEMO_REPORTS;
+  });
+
+  const [auditLogs, setAuditLogs] = useState<AuditLog[]>(() => {
+    const saved = localStorage.getItem('farmvest_audit_logs');
+    return saved ? JSON.parse(saved) : DEMO_AUDIT_LOGS;
+  });
+
+  const [announcements, setAnnouncements] = useState<AdminAnnouncement[]>(() => {
+    const saved = localStorage.getItem('farmvest_announcements');
+    return saved ? JSON.parse(saved) : DEMO_ANNOUNCEMENTS;
+  });
+
+  const [platformSettings, setPlatformSettings] = useState<AdminPlatformSettings>(() => {
+    const saved = localStorage.getItem('farmvest_settings');
+    return saved ? JSON.parse(saved) : DEFAULT_PLATFORM_SETTINGS;
+  });
+
+  const [farmAiMetrics] = useState<FarmAiMetric>(DEMO_FARM_AI_METRICS);
+
+  // Filter state for discovery
+  const [opportunityFilters, setOpportunityFilters] = useState({
+    sector: 'All',
+    province: 'All',
+    risk: 'All',
+    minReturn: 0,
+  });
+
+  // Farm AI State
+  const [aiMessages, setAiMessages] = useState<FarmAIChatMessage[]>([
+    {
+      id: 'ai_welcome',
+      sender: 'ai',
+      text: `Hello! I am **Farm AI**, your intelligent agricultural advisor for Zimbabwean and African farming operations.\n\nI can assist you with:\n- **Crop Agronomy & Fertilizer Schedules** (Maize, Wheat, Soybeans, Veggies)\n- **Pest & Disease Diagnosis** (Fall armyworm, blight, chlorosis)\n- **Livestock Health & Feed Formulation** (Cattle, Broilers, Layers, Goats)\n- **Solar Drip Irrigation & Soil pH Correction**\n- **Agri-Business Financial Planning & Cost of Production**\n\n*What would you like to ask or inspect today?*`,
+      timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+    },
+  ]);
+  const [isAiLoading, setIsAiLoading] = useState(false);
+
+  // Toast handler
+  const [toast, setToast] = useState<{ message: string; type: 'success' | 'info' | 'warning' | 'error' } | null>(null);
+
+  const showToast = (message: string, type: 'success' | 'info' | 'warning' | 'error' = 'success') => {
+    setToast({ message, type });
+    setTimeout(() => setToast(null), 3500);
+  };
+
+  // Sync to localStorage
+  useEffect(() => {
+    localStorage.setItem('farmvest_user', JSON.stringify(currentUser));
+  }, [currentUser]);
+
+  useEffect(() => {
+    localStorage.setItem('farmvest_opportunities', JSON.stringify(opportunities));
+  }, [opportunities]);
+
+  useEffect(() => {
+    localStorage.setItem('farmvest_investor_cards', JSON.stringify(investorCards));
+  }, [investorCards]);
+
+  useEffect(() => {
+    localStorage.setItem('farmvest_matches', JSON.stringify(matches));
+  }, [matches]);
+
+  useEffect(() => {
+    localStorage.setItem('farmvest_products', JSON.stringify(products));
+  }, [products]);
+
+  useEffect(() => {
+    localStorage.setItem('farmvest_messages', JSON.stringify(messages));
+  }, [messages]);
+
+  useEffect(() => {
+    localStorage.setItem('farmvest_pledges', JSON.stringify(pledges));
+  }, [pledges]);
+
+  useEffect(() => {
+    localStorage.setItem('farmvest_notifications', JSON.stringify(notifications));
+  }, [notifications]);
+
+  useEffect(() => {
+    localStorage.setItem('farmvest_verifications', JSON.stringify(verificationRequests));
+  }, [verificationRequests]);
+
+  useEffect(() => {
+    localStorage.setItem('farmvest_reports', JSON.stringify(reports));
+  }, [reports]);
+
+  useEffect(() => {
+    localStorage.setItem('farmvest_users_db', JSON.stringify(allUsers));
+  }, [allUsers]);
+
+  useEffect(() => {
+    localStorage.setItem('farmvest_audit_logs', JSON.stringify(auditLogs));
+  }, [auditLogs]);
+
+  useEffect(() => {
+    localStorage.setItem('farmvest_announcements', JSON.stringify(announcements));
+  }, [announcements]);
+
+  useEffect(() => {
+    localStorage.setItem('farmvest_settings', JSON.stringify(platformSettings));
+  }, [platformSettings]);
+
+  // Helper for adding Audit Log entries
+  const addAuditLog = (
+    action: string,
+    category: AuditLog['category'],
+    targetType: string,
+    targetId: string,
+    targetName: string,
+    details?: string
+  ) => {
+    const newLog: AuditLog = {
+      id: `log_${Date.now()}`,
+      adminId: currentUser.id,
+      adminName: currentUser.name || 'System Admin',
+      action,
+      category,
+      targetType,
+      targetId,
+      targetName,
+      details: details || '',
+      timestamp: new Date().toISOString().replace('T', ' ').substring(0, 19),
+    };
+    setAuditLogs(prev => [newLog, ...prev]);
+  };
+
+  // Switch role helper
+  const switchUserRole = (role: UserRole) => {
+    setCurrentRole(role);
+    // Find matching user from allUsers or DEMO_USERS
+    const targetUser = allUsers.find(u => u.role === role) || DEMO_USERS.find(u => u.role === role) || DEMO_USERS[0];
+    setCurrentUser({
+      ...targetUser,
+      role: role,
+    });
+    if (role === 'admin') {
+      setActiveTab('admin');
+    }
+    showToast(`Switched view to ${role.toUpperCase()} mode (${targetUser.name})`, 'info');
+  };
+
+  // User Management
+  const updateUserStatus = (userId: string, status: UserAccountStatus, reason?: string) => {
+    const user = allUsers.find(u => u.id === userId);
+    const userName = user?.name || userId;
+
+    setAllUsers(prev =>
+      prev.map(u => (u.id === userId ? { ...u, status, accountStatus: status, suspendReason: reason, flagReason: reason } : u))
+    );
+
+    if (currentUser.id === userId) {
+      setCurrentUser(prev => ({ ...prev, status, accountStatus: status, suspendReason: reason, flagReason: reason }));
+    }
+
+    addAuditLog(
+      `User status updated to ${status.toUpperCase()}`,
+      'user_management',
+      'user',
+      userId,
+      userName,
+      reason ? `Reason: ${reason}` : undefined
+    );
+
+    showToast(`User ${userName} is now ${status.toUpperCase()}`, status === 'suspended' ? 'warning' : 'success');
+  };
+
+  const updateUserVerification = (userId: string, status: VerificationStatus, badge?: string) => {
+    const user = allUsers.find(u => u.id === userId);
+    const userName = user?.name || userId;
+
+    setAllUsers(prev =>
+      prev.map(u => {
+        if (u.id === userId) {
+          const badges = u.badges || [];
+          const updatedBadges = badge && !badges.includes(badge) ? [...badges, badge] : badges;
+          return {
+            ...u,
+            verificationStatus: status,
+            verified: status === 'verified',
+            badges: updatedBadges,
+          };
+        }
+        return u;
+      })
+    );
+
+    addAuditLog(
+      `User verification status updated to ${status.toUpperCase()}`,
+      'verification',
+      'user',
+      userId,
+      userName,
+      badge ? `Granted badge: ${badge}` : undefined
+    );
+
+    showToast(`Verification status for ${userName} set to ${status}`, 'success');
+  };
+
+  // Swipe Handler
+  const handleSwipe = (direction: 'like' | 'pass', opportunity: InvestmentOpportunity) => {
+    if (direction === 'like') {
+      // Create match simulation
+      const newMatch: Match = {
+        id: `match_${Date.now()}`,
+        farmerId: opportunity.farmerId,
+        investorId: currentUser.id,
+        opportunityId: opportunity.id,
+        farmName: opportunity.farmName,
+        farmerName: opportunity.farmerName,
+        investorName: currentUser.name,
+        farmerAvatar: opportunity.farmerAvatar,
+        investorAvatar: currentUser.avatar,
+        matchedAt: new Date().toISOString(),
+        fundingTarget: opportunity.fundingRequired,
+        projectedReturn: opportunity.projectedReturnPercent,
+        compatibilityScore: opportunity.matchScore || 92,
+        matchReasons: opportunity.matchReasons || ['Strong agronomic profile', 'Risk tolerance aligned'],
+        status: 'active',
+        lastMessageSnippet: `Connected on ${opportunity.farmName}!`,
+        lastMessageTime: 'Just now',
+      };
+
+      setMatches(prev => [newMatch, ...prev]);
+      setCurrentMatchModal(newMatch);
+
+      // Add notification
+      const newNotif: Notification = {
+        id: `notif_${Date.now()}`,
+        userId: currentUser.id,
+        title: "It's a Match! 🎉",
+        message: `You matched with ${opportunity.farmName} (${opportunity.farmerName})!`,
+        type: 'match',
+        read: false,
+        timestamp: 'Just now',
+        linkTab: 'matches',
+      };
+      setNotifications(prev => [newNotif, ...prev]);
+
+      // Initialize message thread
+      setMessages(prev => ({
+        ...prev,
+        [newMatch.id]: [
+          {
+            id: `msg_init_${Date.now()}`,
+            threadId: newMatch.id,
+            senderId: opportunity.farmerId,
+            senderName: opportunity.farmerName,
+            senderAvatar: opportunity.farmerAvatar,
+            senderRole: 'farmer',
+            text: `Hello ${currentUser.name}! Thank you for expressing interest in ${opportunity.farmName}. I am available to answer any questions about our farm production plan or financial targets.`,
+            timestamp: 'Just now',
+            isRead: true,
+            opportunityReference: {
+              id: opportunity.id,
+              title: opportunity.category,
+              amount: opportunity.fundingRequired,
+            },
+          },
+        ],
+      }));
+    }
+
+    setActiveSwipeIndex(prev => prev + 1);
+  };
+
+  const resetSwipes = () => {
+    setActiveSwipeIndex(0);
+    showToast('Refreshed opportunity cards deck', 'info');
+  };
+
+  const handleInvestorSwipe = (direction: 'like' | 'pass', investor: InvestorCard) => {
+    if (direction === 'like') {
+      const matchId = `match_${Date.now()}`;
+      const newMatch: Match = {
+        id: matchId,
+        farmerId: currentUser.id,
+        investorId: investor.userId,
+        opportunityId: 'opp_1',
+        farmName: investor.firmName || `${investor.name}'s Agri Fund`,
+        farmerName: currentUser.name,
+        investorName: investor.name,
+        farmerAvatar: currentUser.avatar,
+        investorAvatar: investor.avatar,
+        matchedAt: new Date().toISOString(),
+        fundingTarget: investor.minInvestment,
+        projectedReturn: 16.5,
+        compatibilityScore: 96,
+        matchReasons: [
+          `Interested in ${investor.category}`,
+          `Investment budget: ${investor.investmentRange}`,
+          `Targeting ${investor.province || 'Zimbabwe'} agribusiness`,
+        ],
+        status: 'active',
+        lastMessageSnippet: `Hello ${currentUser.name}, let's discuss funding terms!`,
+        lastMessageTime: 'Just now',
+      };
+
+      setMatches(prev => [newMatch, ...prev]);
+      setCurrentMatchModal(newMatch);
+
+      // Create notification
+      const matchNotification: Notification = {
+        id: `notif_${Date.now()}`,
+        userId: currentUser.id,
+        title: "🎉 It's a Match!",
+        message: `You and investor ${investor.name} (${investor.firmName || 'Agri Capital'}) have matched!`,
+        type: 'match',
+        read: false,
+        timestamp: 'Just now',
+        linkTab: 'matches',
+      };
+      setNotifications(prev => [matchNotification, ...prev]);
+
+      // Seed initial conversation message in messages
+      setMessages(prev => ({
+        ...prev,
+        [newMatch.id]: [
+          {
+            id: `msg_${Date.now()}`,
+            threadId: newMatch.id,
+            senderId: investor.userId,
+            senderName: investor.name,
+            senderAvatar: investor.avatar,
+            senderRole: 'investor',
+            text: `Hello ${currentUser.name}! I am very interested in partnering with your farm. Let's discuss your project timelines and capital requirements.`,
+            timestamp: 'Just now',
+            isRead: true,
+          },
+        ],
+      }));
+    }
+
+    setActiveInvestorSwipeIndex(prev => prev + 1);
+  };
+
+  const resetInvestorSwipes = () => {
+    setActiveInvestorSwipeIndex(0);
+    showToast('Refreshed investor cards deck', 'info');
+  };
+
+  // Add Product
+  const addProduct = (productData: Omit<Product, 'id' | 'createdAt'>) => {
+    const newProduct: Product = {
+      ...productData,
+      id: `prod_${Date.now()}`,
+      createdAt: new Date().toISOString().split('T')[0],
+    };
+    setProducts(prev => [newProduct, ...prev]);
+    showToast(`Published "${newProduct.name}" to Farm Marketplace!`, 'success');
+  };
+
+  // Create Product Inquiry
+  const createInquiry = (inquiryData: Omit<ProductInquiry, 'id' | 'createdAt' | 'status'>) => {
+    const newInquiry: ProductInquiry = {
+      ...inquiryData,
+      id: `inq_${Date.now()}`,
+      status: 'pending',
+      createdAt: new Date().toISOString(),
+    };
+    setInquiries(prev => [newInquiry, ...prev]);
+
+    // Create a message thread for this inquiry
+    const threadKey = `inquiry_${newInquiry.id}`;
+    setMessages(prev => ({
+      ...prev,
+      [threadKey]: [
+        {
+          id: `msg_${Date.now()}`,
+          threadId: threadKey,
+          senderId: currentUser.id,
+          senderName: currentUser.name,
+          senderAvatar: currentUser.avatar,
+          senderRole: currentUser.role,
+          text: `Inquiry for ${newInquiry.quantityRequested} ${newInquiry.unit} of ${newInquiry.productName} at $${newInquiry.offeredPricePerUnit}/${newInquiry.unit}.\nMessage: "${newInquiry.message}"`,
+          timestamp: 'Just now',
+          isRead: true,
+          productReference: {
+            id: newInquiry.productId,
+            name: newInquiry.productName,
+            price: newInquiry.offeredPricePerUnit,
+            unit: newInquiry.unit,
+          },
+        },
+      ],
+    }));
+
+    // Simulated farmer response after 2 seconds
+    setTimeout(() => {
+      setMessages(prev => {
+        const existing = prev[threadKey] || [];
+        return {
+          ...prev,
+          [threadKey]: [
+            ...existing,
+            {
+              id: `msg_reply_${Date.now()}`,
+              threadId: threadKey,
+              senderId: inquiryData.farmerId,
+              senderName: 'Farmer Support',
+              senderAvatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=300&auto=format&fit=crop&q=80',
+              senderRole: 'farmer',
+              text: `Greetings ${currentUser.name}! Thank you for your inquiry for ${newInquiry.productName}. We have verified stock and can arrange dispatch as requested.`,
+              timestamp: 'Just now',
+              isRead: false,
+            },
+          ],
+        };
+      });
+    }, 2000);
+
+    showToast('Inquiry sent to farmer! Check messages for updates.', 'success');
+  };
+
+  // Create Investment Pledge
+  const createPledge = (amount: number, opportunity: InvestmentOpportunity, notes?: string) => {
+    const newPledge: InvestmentPledge = {
+      id: `pledge_${Date.now()}`,
+      investorId: currentUser.id,
+      investorName: currentUser.name,
+      investorAvatar: currentUser.avatar,
+      opportunityId: opportunity.id,
+      farmName: opportunity.farmName,
+      amount,
+      currency: opportunity.currency,
+      projectedReturnPercent: opportunity.projectedReturnPercent,
+      durationMonths: opportunity.expectedDurationMonths,
+      status: 'pledged',
+      pledgeDate: new Date().toISOString().split('T')[0],
+      notes,
+    };
+
+    setPledges(prev => [newPledge, ...prev]);
+
+    // Update opportunity raised amount
+    setOpportunities(prev =>
+      prev.map(opp =>
+        opp.id === opportunity.id
+          ? { ...opp, amountRaised: Math.min(opp.fundingRequired, opp.amountRaised + amount) }
+          : opp
+      )
+    );
+
+    // Add notification
+    const newNotif: Notification = {
+      id: `notif_${Date.now()}`,
+      userId: currentUser.id,
+      title: 'Investment Pledge Recorded 📈',
+      message: `Pledged $${amount.toLocaleString()} into ${opportunity.farmName} (${opportunity.projectedReturnPercent}% Projected Return).`,
+      type: 'investment',
+      read: false,
+      timestamp: 'Just now',
+      linkTab: 'portfolio',
+    };
+    setNotifications(prev => [newNotif, ...prev]);
+
+    showToast(`Pledged $${amount.toLocaleString()} into ${opportunity.farmName}!`, 'success');
+    setIsPledgeModalOpen(false);
+  };
+
+  // Send message in direct chat
+  const sendMessage = (threadId: string, text: string, image?: string) => {
+    if (!text.trim() && !image) return;
+
+    const newMsg: Message = {
+      id: `msg_${Date.now()}`,
+      threadId,
+      senderId: currentUser.id,
+      senderName: currentUser.name,
+      senderAvatar: currentUser.avatar,
+      senderRole: currentUser.role,
+      text,
+      image,
+      timestamp: 'Just now',
+      isRead: true,
+    };
+
+    setMessages(prev => ({
+      ...prev,
+      [threadId]: [...(prev[threadId] || []), newMsg],
+    }));
+
+    // Simulated contextual reply
+    setTimeout(() => {
+      setMessages(prev => {
+        const existing = prev[threadId] || [];
+        const isFarmerSender = currentUser.role === 'farmer';
+        const partnerName = isFarmerSender ? 'Simba Makoni' : 'Tendai Moyo';
+        const partnerRole = isFarmerSender ? 'investor' : 'farmer';
+        const partnerAvatar = isFarmerSender
+          ? 'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?w=300&auto=format&fit=crop&q=80'
+          : 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=300&auto=format&fit=crop&q=80';
+
+        const replyOptions = [
+          `Thanks for your message! We are aligning our timeline and will follow up with the next operational update.`,
+          `Understood. Our farm records and logistics are in order. Let's stay in touch as the harvest milestone approaches.`,
+          `Great question! We adhere strictly to verified Agritex soil protocols and transparent accounting.`,
+        ];
+        const randomReply = replyOptions[Math.floor(Math.random() * replyOptions.length)];
+
+        return {
+          ...prev,
+          [threadId]: [
+            ...existing,
+            {
+              id: `msg_sim_${Date.now()}`,
+              threadId,
+              senderId: 'partner_id',
+              senderName: partnerName,
+              senderAvatar: partnerAvatar,
+              senderRole: partnerRole as UserRole,
+              text: randomReply,
+              timestamp: 'Just now',
+              isRead: false,
+            },
+          ],
+        };
+      });
+    }, 1800);
+  };
+
+  // Mark notification as read
+  const markNotificationAsRead = (id: string) => {
+    setNotifications(prev =>
+      prev.map(n => (n.id === id ? { ...n, read: true } : n))
+    );
+  };
+
+  const unreadNotificationsCount = notifications.filter(n => !n.read).length;
+
+  // Open Report Modal
+  const openReportModal = (target: { type: 'product' | 'opportunity' | 'user'; id: string; name: string }) => {
+    setReportTarget(target);
+    setIsReportModalOpen(true);
+  };
+
+  // Submit Report
+  const submitReport = (reason: any, description: string) => {
+    if (!reportTarget) return;
+    const newReport: ReportItem = {
+      id: `rep_${Date.now()}`,
+      reporterId: currentUser.id,
+      reporterName: currentUser.name,
+      targetType: reportTarget.type,
+      targetId: reportTarget.id,
+      targetName: reportTarget.name,
+      reason,
+      description,
+      timestamp: new Date().toISOString().split('T')[0],
+      status: 'pending',
+    };
+    setReports(prev => [newReport, ...prev]);
+    setIsReportModalOpen(false);
+    showToast('Report submitted for compliance review. Thank you for keeping Farnivo safe.', 'info');
+  };
+
+  // Admin Verification Action
+  const handleVerificationAction = (id: string, status: 'approved' | 'rejected', reason?: string) => {
+    const req = verificationRequests.find(r => r.id === id);
+    const targetName = req ? `${req.userName} (${req.farmOrCompanyName})` : id;
+
+    setVerificationRequests(prev =>
+      prev.map(r => (r.id === id ? { ...r, status, rejectionReason: reason } : r))
+    );
+
+    if (req && status === 'approved') {
+      updateUserVerification(req.userId, 'verified', req.userRole === 'farmer' ? 'verified_farmer' : 'verified_investor');
+    }
+
+    addAuditLog(
+      status === 'approved' ? 'Verification Request Approved' : 'Verification Request Rejected',
+      'verification',
+      req?.userRole || 'verification',
+      id,
+      targetName,
+      reason ? `Notes: ${reason}` : 'All documents verified against Agritex & land tenure records.'
+    );
+
+    showToast(`Verification request ${status.toUpperCase()} for ${targetName}`, status === 'approved' ? 'success' : 'warning');
+  };
+
+  const requestMoreVerificationInfo = (id: string, notes: string) => {
+    const req = verificationRequests.find(r => r.id === id);
+    setVerificationRequests(prev =>
+      prev.map(r => (r.id === id ? { ...r, adminNotes: notes } : r))
+    );
+    addAuditLog(
+      'Additional Verification Information Requested',
+      'verification',
+      'verification_request',
+      id,
+      req?.userName || id,
+      `Requested info: ${notes}`
+    );
+    showToast(`Additional documentation request sent to ${req?.userName || 'applicant'}.`, 'info');
+  };
+
+  // Admin Report Action
+  const handleReportAction = (id: string, status: ReportStatus, resolutionAction?: string, note?: string) => {
+    const rep = reports.find(r => r.id === id);
+    const targetName = rep ? `${rep.targetName} (${rep.targetType})` : id;
+
+    setReports(prev =>
+      prev.map(r => (r.id === id ? {
+        ...r,
+        status,
+        resolutionAction,
+        resolvedBy: currentUser.name,
+        resolvedAt: new Date().toISOString().split('T')[0],
+      } : r))
+    );
+
+    addAuditLog(
+      `Report Moderated: ${status.toUpperCase()}`,
+      'report',
+      rep?.targetType || 'report',
+      rep?.targetId || id,
+      targetName,
+      `Action: ${resolutionAction || status}. ${note || ''}`
+    );
+
+    showToast(`Report on ${targetName} is now ${status.toUpperCase()}`, 'info');
+  };
+
+  // Opportunity Moderation
+  const moderateOpportunity = (oppId: string, status: OpportunityModerationStatus, notes?: string) => {
+    const opp = opportunities.find(o => o.id === oppId);
+    const oppName = opp?.farmName || oppId;
+
+    setOpportunities(prev =>
+      prev.map(o => (o.id === oppId ? {
+        ...o,
+        status: status as any,
+        moderationStatus: status,
+        moderationNotes: notes,
+        flagged: status === 'rejected',
+      } : o))
+    );
+
+    addAuditLog(
+      `Investment Opportunity ${status.toUpperCase()}`,
+      'opportunity',
+      'opportunity',
+      oppId,
+      oppName,
+      notes ? `Moderation note: ${notes}` : undefined
+    );
+
+    showToast(`Opportunity "${oppName}" status updated to ${status.toUpperCase()}`, status === 'active' ? 'success' : 'warning');
+  };
+
+  // Product Moderation
+  const moderateProduct = (prodId: string, status: ProductModerationStatus, notes?: string) => {
+    const prod = products.find(p => p.id === prodId);
+    const prodName = prod?.name || prodId;
+
+    setProducts(prev =>
+      prev.map(p => (p.id === prodId ? {
+        ...p,
+        moderationStatus: status,
+        moderationNotes: notes,
+        status: status === 'removed' ? 'sold_out' : p.status,
+      } : p))
+    );
+
+    addAuditLog(
+      `Marketplace Listing ${status.toUpperCase()}`,
+      'marketplace',
+      'product',
+      prodId,
+      prodName,
+      notes ? `Moderation note: ${notes}` : undefined
+    );
+
+    showToast(`Marketplace product "${prodName}" is now ${status.toUpperCase()}`, status === 'active' ? 'success' : 'warning');
+  };
+
+  // Broadcast Platform Announcement
+  const sendAnnouncement = (title: string, message: string, audience: 'all' | 'farmers' | 'investors' | 'buyers') => {
+    const newAnn: AdminAnnouncement = {
+      id: `ann_${Date.now()}`,
+      title,
+      message,
+      audience,
+      sentAt: new Date().toISOString().replace('T', ' ').substring(0, 16),
+      sentBy: `${currentUser.name} (Admin)`,
+      recipientCount: audience === 'all' ? allUsers.length : allUsers.filter(u => u.role === audience.slice(0, -1)).length || 20,
+    };
+
+    setAnnouncements(prev => [newAnn, ...prev]);
+
+    // Send notifications to all relevant users
+    const newNotifs: Notification[] = allUsers
+      .filter(u => audience === 'all' || u.role === audience.slice(0, -1))
+      .map(u => ({
+        id: `notif_ann_${Date.now()}_${u.id}`,
+        userId: u.id,
+        title: title,
+        message: message,
+        type: 'admin_announcement',
+        read: false,
+        timestamp: 'Just now',
+      }));
+
+    setNotifications(prev => [...newNotifs, ...prev]);
+
+    addAuditLog(
+      `Broadcast Announcement to [${audience.toUpperCase()}]`,
+      'broadcast',
+      'announcement',
+      newAnn.id,
+      title,
+      `Audience: ${audience}. Recipients: ${newAnn.recipientCount}`
+    );
+
+    showToast(`Broadcast sent to ${newAnn.recipientCount} ${audience} recipients!`, 'success');
+  };
+
+  // Update Platform Settings
+  const updatePlatformSettings = (settings: Partial<AdminPlatformSettings>) => {
+    setPlatformSettings(prev => ({ ...prev, ...settings }));
+    addAuditLog(
+      'Platform Configuration Updated',
+      'system',
+      'settings',
+      'config',
+      'System Settings',
+      'Updated platform security, categories, and moderation rules.'
+    );
+    showToast('Platform settings updated and saved successfully!', 'success');
+  };
+
+  // User submits verification doc
+  const submitVerificationDoc = (docType: string, docNumber: string, fileName: string) => {
+    const newReq: VerificationRequest = {
+      id: `ver_${Date.now()}`,
+      userId: currentUser.id,
+      userName: currentUser.name,
+      userRole: currentUser.role,
+      farmOrCompanyName: currentUser.name + ' Operations',
+      documentType: docType as any,
+      documentNumber: docNumber,
+      documentFileName: fileName || 'verification_document.pdf',
+      submittedAt: new Date().toISOString().split('T')[0],
+      status: 'pending',
+    };
+    setVerificationRequests(prev => [newReq, ...prev]);
+    showToast('Verification documents submitted. Approval takes 24–48 hours.', 'info');
+  };
+
+  // Farm AI Chat via Server Gemini Endpoint
+  const sendAiMessage = async (message: string, imageBase64?: string) => {
+    if (!message && !imageBase64) return;
+
+    const userMsg: FarmAIChatMessage = {
+      id: `ai_user_${Date.now()}`,
+      sender: 'user',
+      text: message,
+      image: imageBase64,
+      timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+    };
+
+    setAiMessages(prev => [...prev, userMsg]);
+    setIsAiLoading(true);
+
+    try {
+      const response = await fetch('/api/ai/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          message,
+          imageBase64,
+          conversationHistory: aiMessages.slice(-4),
+          farmContext: {
+            farmerName: currentUser.name,
+            role: currentUser.role,
+            location: currentUser.city,
+          },
+        }),
+      });
+
+      if (!response.ok) {
+        throw new Error(`Server returned ${response.status}`);
+      }
+
+      const data = await response.json();
+      const replyText = data.reply || 'I was unable to generate a response. Please try rephrasing your question.';
+
+      const aiReply: FarmAIChatMessage = {
+        id: `ai_resp_${Date.now()}`,
+        sender: 'ai',
+        text: replyText,
+        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      };
+
+      setAiMessages(prev => [...prev, aiReply]);
+    } catch (error) {
+      console.error('Farm AI chat failed:', error);
+      const fallbackReply: FarmAIChatMessage = {
+        id: `ai_err_${Date.now()}`,
+        sender: 'ai',
+        text: `### 🌾 Farm AI Notice\n\nI encountered a network delay while connecting to the agronomy server. However, here is our standard guidance:\n\n1. Ensure continuous crop scouting for foliar pests (Fall armyworm, red spider mites).\n2. Verify soil moisture at 10-15cm root depth before fertilizer top-dressing.\n3. Consult your local Agritex officer or contact verified farmers in the Farm Market for certified inputs.`,
+        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      };
+      setAiMessages(prev => [...prev, fallbackReply]);
+    } finally {
+      setIsAiLoading(false);
+    }
+  };
+
+  const clearAiChat = () => {
+    setAiMessages([
+      {
+        id: `ai_reset_${Date.now()}`,
+        sender: 'ai',
+        text: 'Chat history cleared. How can Farm AI assist your farming operation today?',
+        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      },
+    ]);
+    showToast('Farm AI chat history cleared', 'info');
+  };
+
+  return (
+    <AppContext.Provider
+      value={{
+        currentUser,
+        currentRole,
+        setCurrentUser,
+        switchUserRole,
+        activeTab,
+        setActiveTab,
+        opportunities,
+        setOpportunities,
+        activeSwipeIndex,
+        handleSwipe,
+        resetSwipes,
+        investorCards,
+        setInvestorCards,
+        activeInvestorSwipeIndex,
+        handleInvestorSwipe,
+        resetInvestorSwipes,
+        selectedInvestor,
+        setSelectedInvestor,
+        matches,
+        currentMatchModal,
+        setCurrentMatchModal,
+        selectedOpportunity,
+        setSelectedOpportunity,
+        selectedProduct,
+        setSelectedProduct,
+        isProductUploadOpen,
+        setIsProductUploadOpen,
+        isAuthModalOpen,
+        setIsAuthModalOpen,
+        isReportModalOpen,
+        setIsReportModalOpen,
+        reportTarget,
+        openReportModal,
+        isPledgeModalOpen,
+        setIsPledgeModalOpen,
+        products,
+        addProduct,
+        inquiries,
+        createInquiry,
+        pledges,
+        createPledge,
+        messages,
+        activeThreadId,
+        setActiveThreadId,
+        sendMessage,
+        notifications,
+        markNotificationAsRead,
+        unreadNotificationsCount,
+        allUsers,
+        updateUserStatus,
+        updateUserVerification,
+        verificationRequests,
+        handleVerificationAction,
+        requestMoreVerificationInfo,
+        reports,
+        handleReportAction,
+        submitVerificationDoc,
+        submitReport,
+        moderateOpportunity,
+        moderateProduct,
+        auditLogs,
+        addAuditLog,
+        announcements,
+        sendAnnouncement,
+        platformSettings,
+        updatePlatformSettings,
+        farmAiMetrics,
+        adminActiveSection,
+        setAdminActiveSection,
+        aiMessages,
+        isAiLoading,
+        sendAiMessage,
+        clearAiChat,
+        toast,
+        showToast,
+        opportunityFilters,
+        setOpportunityFilters,
+      }}
+    >
+      {children}
+    </AppContext.Provider>
+  );
+};
+
+export const useApp = () => {
+  const context = useContext(AppContext);
+  if (!context) {
+    throw new Error('useApp must be used within an AppProvider');
+  }
+  return context;
+};

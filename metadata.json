@@ -1,0 +1,6 @@
+{
+  "name": "Farnivo",
+  "description": "Connecting Agriculture. Growing Opportunity. Digital agricultural investment, AI advisory, and direct farm marketplace platform.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
