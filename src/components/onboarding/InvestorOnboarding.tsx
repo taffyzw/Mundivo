@@ -47,7 +47,7 @@ export const InvestorOnboarding: React.FC = () => {
           {step === 1 ? 'Investment Criteria & Ticket Size' : 'Sector Preferences & Risk Profile'}
         </h1>
         <p className="text-xs sm:text-sm text-stone-500 max-w-md mx-auto">
-          Tailor your FarmVest discovery algorithm to match high-yielding, verified agricultural projects.
+          Tailor your Farnivo discovery algorithm to match high-yielding, verified agricultural projects.
         </p>
       </div>
 

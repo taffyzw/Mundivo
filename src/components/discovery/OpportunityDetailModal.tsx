@@ -58,8 +58,8 @@ export const OpportunityDetailModal: React.FC = () => {
   const handleShare = () => {
     if (navigator.share) {
       navigator.share({
-        title: `FarmVest: ${opp.farmName}`,
-        text: `Check out ${opp.farmName}'s ${opp.category} investment opportunity on FarmVest.`,
+        title: `Farnivo: ${opp.farmName}`,
+        text: `Check out ${opp.farmName}'s ${opp.category} investment opportunity on Farnivo.`,
         url: window.location.href,
       }).catch(() => {});
     } else {

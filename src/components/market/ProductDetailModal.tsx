@@ -67,7 +67,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
     if (navigator.share) {
       navigator.share({
         title: product.name,
-        text: `Check out ${product.name} from ${product.farmerName} on FarmVest Marketplace`,
+        text: `Check out ${product.name} from ${product.farmerName} on Farnivo Marketplace`,
         url: window.location.href,
       }).catch(() => {});
     } else {

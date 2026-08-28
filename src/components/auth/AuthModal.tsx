@@ -19,8 +19,8 @@ export const AuthModal: React.FC = () => {
     if (mode === 'signup') {
       setCurrentUser({
         id: `user_${Date.now()}`,
-        name: name || 'New FarmVest User',
-        email: email || 'user@farmvest.co.zw',
+        name: name || 'New Farnivo User',
+        email: email || 'user@farnivo.co.zw',
         role,
         verified: true,
         avatar:
@@ -30,10 +30,10 @@ export const AuthModal: React.FC = () => {
         phone: '+263 77 123 4567',
         country: 'Zimbabwe',
         city: 'Harare',
-        bio: `${role.toUpperCase()} registered on FarmVest.`,
+        bio: `${role.toUpperCase()} registered on Farnivo.`,
         createdAt: new Date().toISOString().split('T')[0],
       });
-      showToast(`Welcome to FarmVest, ${name || 'User'}!`, 'success');
+      showToast(`Welcome to Farnivo, ${name || 'User'}!`, 'success');
     } else {
       showToast(`Logged in successfully!`, 'success');
     }
@@ -53,10 +53,10 @@ export const AuthModal: React.FC = () => {
         <div className="flex items-center justify-between px-6 py-4 border-b border-stone-100 bg-stone-50">
           <div className="flex items-center gap-2">
             <div className="w-8 h-8 rounded-lg bg-emerald-700 text-white flex items-center justify-center font-black text-sm">
-              FV
+              FN
             </div>
             <h3 className="text-base font-bold text-stone-900">
-              {mode === 'login' ? 'Sign In to FarmVest' : 'Create FarmVest Account'}
+              {mode === 'login' ? 'Sign In to Farnivo' : 'Create Farnivo Account'}
             </h3>
           </div>
           <button

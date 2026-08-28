@@ -43,7 +43,7 @@ app.get("/api/health", (req, res) => {
   res.json({
     status: "ok",
     timestamp: new Date().toISOString(),
-    service: "FarmVest API",
+    service: "Farnivo API",
     geminiAvailable: isKeyConfigured,
   });
 });
@@ -63,12 +63,12 @@ app.post("/api/ai/chat", async (req, res) => {
     const fallbackResponse = generateLocalAgriculturalResponse(message, farmContext);
     return res.json({
       reply: fallbackResponse,
-      source: "farmvest-agronomy-engine",
+      source: "farnivo-agronomy-engine",
     });
   }
 
   try {
-    const systemInstruction = `You are Farm AI, the premier intelligent agricultural advisor and agronomy specialist for FarmVest.
+    const systemInstruction = `You are Farm AI, the premier intelligent agricultural advisor and agronomy specialist for Farnivo.
 You specialize in African and specifically Zimbabwean agricultural contexts, agro-ecological Natural Regions (I through V), soil types (red clays, sandy loams, black turf), local crops (maize, soybeans, sorghum, wheat, tobacco, groundnuts, vegetables, macadamia, citrus), livestock (cattle/Boran/Mashona/Brahman, Boer goats, broiler/layer poultry, pigs), pest control (fall armyworm, bollworms, aphids, tick-borne diseases like Theileriosis/January disease), irrigation systems (drip, pivot, solar borehole), and farm agribusiness financial planning.
 
 Guidelines for your responses:
@@ -138,7 +138,7 @@ Guidelines for your responses:
     return res.json({
       reply: fallbackResponse,
       source: "fallback-agronomy-advisor",
-      note: "Served via FarmVest Agricultural Advisory Engine.",
+      note: "Served via Farnivo Agricultural Advisory Engine.",
     });
   }
 });
@@ -301,7 +301,7 @@ async function startServer() {
   }
 
   app.listen(PORT, "0.0.0.0", () => {
-    console.log(`FarmVest Server running on http://0.0.0.0:${PORT}`);
+    console.log(`Farnivo Server running on http://0.0.0.0:${PORT}`);
   });
 }
 

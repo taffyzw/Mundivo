@@ -163,7 +163,7 @@ export const AdminSettings: React.FC = () => {
             {/* Numerical 2: Platform Fee */}
             <div className="p-4 rounded-xl border border-slate-200 bg-slate-50 space-y-2">
               <label className="block text-xs font-bold uppercase tracking-wider text-slate-700">
-                FarmVest Platform Success Fee (%)
+                Farnivo Platform Success Fee (%)
               </label>
               <div className="flex items-center gap-2">
                 <input

@@ -87,7 +87,7 @@ export const AdminAccessGuard: React.FC = () => {
             className="inline-flex items-center justify-center gap-1.5 text-xs text-slate-500 hover:text-slate-700 font-medium transition-colors"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
-            Return to Public FarmVest
+            Return to Public Farnivo
           </button>
         </div>
       </div>

@@ -237,7 +237,7 @@ export const ProfileView: React.FC = () => {
           </span>
         </div>
         <p className="text-xs text-[#F1F3EC]/80">
-          Switch roles anytime to experience FarmVest as a farmer, investor, produce buyer, or administrator.
+          Switch roles anytime to experience Farnivo as a farmer, investor, produce buyer, or administrator.
         </p>
 
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-1">

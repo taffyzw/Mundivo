@@ -63,7 +63,7 @@ export const AdminOverview: React.FC<AdminOverviewProps> = ({ onNavigateSection 
               Administrative Operations Cockpit
             </div>
             <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-white">
-              FarmVest Zimbabwe System Overview
+              Farnivo Zimbabwe System Overview
             </h1>
             <p className="text-sm text-slate-300 mt-1 max-w-2xl">
               Real-time monitoring of agricultural financing, Agritex & land tenure verifications, marketplace trade, and AI agronomy query volume.

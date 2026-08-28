@@ -123,10 +123,10 @@ export const AdminLayout: React.FC = () => {
       <div className="md:hidden bg-slate-900 text-white p-4 flex items-center justify-between sticky top-0 z-40">
         <div className="flex items-center gap-2.5">
           <div className="w-8 h-8 rounded-lg bg-emerald-500 flex items-center justify-center font-black text-slate-950">
-            FV
+            FN
           </div>
           <div>
-            <span className="font-bold text-sm block leading-none">FarmVest Admin</span>
+            <span className="font-bold text-sm block leading-none">Farnivo Admin</span>
             <span className="text-[10px] text-emerald-400 font-medium">Zimbabwe Core Operations</span>
           </div>
         </div>
@@ -149,10 +149,10 @@ export const AdminLayout: React.FC = () => {
         <div className="p-5 border-b border-slate-800 flex items-center justify-between">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-emerald-600 to-emerald-400 flex items-center justify-center font-black text-slate-950 text-lg shadow-lg">
-              FV
+              FN
             </div>
             <div>
-              <h2 className="font-black text-white text-base tracking-tight leading-tight">FarmVest Admin</h2>
+              <h2 className="font-black text-white text-base tracking-tight leading-tight">Farnivo Admin</h2>
               <span className="text-[11px] text-emerald-400 font-semibold flex items-center gap-1">
                 <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
                 Super Admin Console
@@ -251,7 +251,7 @@ export const AdminLayout: React.FC = () => {
         {/* Top Navbar */}
         <header className="bg-white border-b border-slate-200 px-6 py-4 sticky top-0 z-20 shadow-xs flex items-center justify-between">
           <div className="flex items-center gap-2 text-xs text-slate-500">
-            <span className="font-semibold text-slate-700">FarmVest Management Console</span>
+            <span className="font-semibold text-slate-700">Farnivo Management Console</span>
             <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
             <span className="font-bold text-emerald-700 capitalize">{activeNavItem.label}</span>
           </div>
@@ -262,7 +262,7 @@ export const AdminLayout: React.FC = () => {
               className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition-colors"
             >
               <ExternalLink className="w-3.5 h-3.5" />
-              Live FarmVest Frontend
+              Live Farnivo Frontend
             </button>
 
             <span className="px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
