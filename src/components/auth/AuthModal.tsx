@@ -1,153 +1,175 @@
-import React, { useState } from 'react';
-import { X, Lock, Mail, User as UserIcon, Check, ShieldCheck, Sprout } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { X, Lock, Mail, User as UserIcon, ShieldCheck, Sprout, TrendingUp, Eye, EyeOff, Shield } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { UserRole } from '../../types';
+import { supabase } from '../../lib/supabase';
+
+type AuthRole = Extract<UserRole, 'farmer' | 'investor' | 'admin'>;
 
 export const AuthModal: React.FC = () => {
-  const { isAuthModalOpen, setIsAuthModalOpen, currentUser, setCurrentUser, showToast, switchUserRole } = useApp();
-  const [mode, setMode] = useState<'login' | 'signup'>('login');
+  const { isAuthModalOpen, setIsAuthModalOpen, showToast, isPasswordRecovery, setIsPasswordRecovery } = useApp();
+  const [mode, setMode] = useState<'login' | 'signup' | 'reset' | 'recovery'>('login');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [confirmationPassword, setConfirmationPassword] = useState('');
   const [name, setName] = useState('');
-  const [role, setRole] = useState<UserRole>('farmer');
+  const [role, setRole] = useState<AuthRole>('farmer');
+  const [error, setError] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
 
-  if (!isAuthModalOpen) return null;
-
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-
-    if (mode === 'signup') {
-      setCurrentUser({
-        id: `user_${Date.now()}`,
-        name: name || 'New Farnivo User',
-        email: email || 'user@farnivo.co.zw',
-        role,
-        verified: true,
-        avatar:
-          role === 'farmer'
-            ? 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=300&auto=format&fit=crop&q=80'
-            : 'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?w=300&auto=format&fit=crop&q=80',
-        phone: '+263 77 123 4567',
-        country: 'Zimbabwe',
-        city: 'Harare',
-        bio: `${role.toUpperCase()} registered on Farnivo.`,
-        createdAt: new Date().toISOString().split('T')[0],
-      });
-      showToast(`Welcome to Farnivo, ${name || 'User'}!`, 'success');
-    } else {
-      showToast(`Logged in successfully!`, 'success');
+  useEffect(() => {
+    if (isPasswordRecovery) {
+      setMode('recovery');
+      setError('');
+      setPassword('');
+      setConfirmationPassword('');
     }
+  }, [isPasswordRecovery]);
 
-    setIsAuthModalOpen(false);
+  if (!isAuthModalOpen && !isPasswordRecovery) return null;
+
+  const switchMode = (next: 'login' | 'signup' | 'reset' | 'recovery') => {
+    setMode(next); setError(''); setPassword(''); setConfirmationPassword('');
+    if (next === 'signup' && role === 'admin') setRole('farmer');
   };
 
+  const handleSubmit = async (event: React.FormEvent) => {
+    event.preventDefault(); setError('');
+    if (mode === 'recovery') {
+      if (password.length < 12) {
+        setError('Use at least 12 characters, including upper-case, lower-case, and a number.');
+        return;
+      }
+      if (password !== confirmationPassword) {
+        setError('The passwords do not match.');
+        return;
+      }
+      setIsSubmitting(true);
+      try {
+        const { error } = await supabase.auth.updateUser({ password });
+        if (error) throw error;
+        await supabase.auth.signOut();
+        setIsPasswordRecovery(false);
+        setPassword('');
+        setConfirmationPassword('');
+        setMode('login');
+        showToast('Your password has been updated. Please sign in with your new password.', 'success');
+      } catch (err) {
+        const message = err instanceof Error ? err.message.toLowerCase() : '';
+        if (message.includes('failed to fetch') || message.includes('network')) {
+          setError('Unable to reach the authentication service. Please try again.');
+        } else {
+          setError('We could not update your password. Please request a new reset link and try again.');
+        }
+      } finally {
+        setIsSubmitting(false);
+      }
+      return;
+    }
+    if (mode === 'reset') {
+      if (!email.trim()) {
+        setError('Enter your email address to reset your password.');
+        return;
+      }
+      setIsSubmitting(true);
+      try {
+        const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
+          redirectTo: window.location.origin,
+        });
+        if (error) throw error;
+        showToast('Check your email for a password reset link.', 'success');
+        setMode('login');
+      } catch (err) {
+        const message = err instanceof Error ? err.message.toLowerCase() : '';
+        if (message.includes('failed to fetch') || message.includes('network')) {
+          setError('Unable to reach the authentication service. Please try again.');
+        } else {
+          setError('We could not send a password reset email. Please check your email address and try again.');
+        }
+      } finally {
+        setIsSubmitting(false);
+      }
+      return;
+    }
+    if (mode === 'signup' && password.length < 12) {
+      setError('Use at least 12 characters, including upper-case, lower-case, and a number.'); return;
+    }
+    setIsSubmitting(true);
+    try {
+      if (mode === 'login') {
+        const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+        if (error) throw error;
+        if (!data.session) throw new Error('No active session was returned. Please try again.');
+        showToast('Signed in securely.', 'success');
+      } else {
+        const registrationRole = role === 'admin' ? 'farmer' : role;
+        const { data, error } = await supabase.auth.signUp({
+          email,
+          password,
+          options: {
+            data: { first_name: name.trim(), role: registrationRole },
+            emailRedirectTo: window.location.origin,
+          },
+        });
+        if (error) throw error;
+        if (!data.session) {
+          setPassword('');
+          showToast('Account created. Check your email and confirm your account before signing in.', 'info');
+          return;
+        }
+        showToast(`Welcome to Farnivo, ${name.trim()}.`, 'success');
+      }
+      setPassword(''); setIsAuthModalOpen(false);
+    } catch (err) {
+      const message = err instanceof Error ? err.message.toLowerCase() : '';
+      if (message.includes('invalid login credentials')) {
+        setError('Email or password is incorrect.');
+      } else if (message.includes('already registered') || message.includes('user already registered')) {
+        setError('An account already exists for this email. Please sign in.');
+      } else if (message.includes('email not confirmed')) {
+        setError('Please confirm your email address before signing in.');
+      } else if (message.includes('failed to fetch') || message.includes('network')) {
+        setError('Unable to reach the authentication service. Please try again.');
+      } else {
+        setError(err instanceof Error ? err.message : 'We could not complete your request.');
+      }
+    } finally { setIsSubmitting(false); }
+  };
+
+  const roleCard = (value: AuthRole, label: string, copy: string, Icon: typeof Sprout) => (
+    <button type="button" onClick={() => setRole(value)} className={`text-left rounded-xl border p-3 transition ${role === value ? 'border-[#1B4332] bg-[#F1F3EC] ring-1 ring-[#1B4332]' : 'border-stone-200 hover:border-stone-300'}`}>
+      <Icon size={18} className="text-[#1B4332] mb-1" /><span className="block text-xs font-black text-stone-800">{label}</span><span className="block text-[10px] text-stone-500 mt-0.5">{copy}</span>
+    </button>
+  );
+
   return (
-    <div
-      id="auth-modal-overlay"
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-xs"
-    >
-      <div
-        id="auth-modal-card"
-        className="w-full max-w-md bg-white rounded-3xl shadow-2xl border border-stone-200 overflow-hidden animate-in fade-in zoom-in-95 duration-200"
-      >
-        <div className="flex items-center justify-between px-6 py-4 border-b border-stone-100 bg-stone-50">
-          <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-lg bg-emerald-700 text-white flex items-center justify-center font-black text-sm">
-              FN
-            </div>
-            <h3 className="text-base font-bold text-stone-900">
-              {mode === 'login' ? 'Sign In to Farnivo' : 'Create Farnivo Account'}
-            </h3>
-          </div>
-          <button
-            id="close-auth-modal-btn"
-            onClick={() => setIsAuthModalOpen(false)}
-            className="p-1.5 rounded-lg text-stone-400 hover:text-stone-700 hover:bg-stone-200/50"
-          >
-            <X size={20} />
-          </button>
+    <div className="fixed inset-0 z-[60] flex items-center justify-center overflow-y-auto p-4 bg-[#10261c]/75 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="auth-title">
+      <div className="w-full max-w-4xl my-auto bg-white rounded-[28px] shadow-2xl overflow-hidden grid md:grid-cols-[.92fr_1.08fr]">
+        <aside className="hidden md:flex relative min-h-[560px] bg-[#1B4332] overflow-hidden p-9 text-white flex-col justify-between">
+          <img src="/images/farnivo-zimbabwe-farm-hero.png" alt="Zimbabwean farmers tending a maize crop" className="absolute inset-0 h-full w-full object-cover opacity-45" />
+          <div className="absolute inset-0 bg-gradient-to-b from-[#10261c]/75 via-[#1B4332]/35 to-[#10261c]/90" />
+          <div className="relative flex items-center gap-2"><Sprout className="text-[#E9EDC9]" /><span className="font-black text-lg">Farnivo</span></div>
+          <div className="relative space-y-4"><span className="inline-flex rounded-full bg-white/15 border border-white/20 px-3 py-1 text-[10px] font-black uppercase tracking-widest">Zimbabwean agriculture, trusted globally</span><h2 className="text-3xl font-black leading-tight">Built for the people growing Zimbabwe’s future.</h2><p className="text-sm text-white/85 leading-relaxed">Role-specific workspaces, verification pathways, and clear investment records—designed for farm gates and global capital alike.</p></div>
+          <div className="relative flex items-center gap-2 text-xs text-[#E9EDC9]"><ShieldCheck size={16} /> Passwords are protected on the server. Your session is private.</div>
+        </aside>
+        <div className="p-6 sm:p-9 relative">
+          <button onClick={() => setIsAuthModalOpen(false)} aria-label="Close sign in" className="absolute right-5 top-5 p-2 rounded-lg text-stone-400 hover:bg-stone-100 hover:text-stone-700"><X size={20} /></button>
+          <div className="mb-6 pr-8"><div className="md:hidden flex items-center gap-2 text-[#1B4332] mb-5"><Sprout size={20} /><span className="font-black">Farnivo</span></div><p className="text-[10px] uppercase tracking-[0.16em] font-black text-[#718355] mb-2">Secure access</p><h3 id="auth-title" className="text-2xl font-black text-[#1B4332]">{mode === 'login' ? 'Welcome back' : mode === 'reset' ? 'Reset your password' : mode === 'recovery' ? 'Set new password' : 'Create your Farnivo account'}</h3><p className="mt-1 text-sm text-stone-600">{mode === 'reset' ? 'Enter your email and we will send you a secure password reset link.' : mode === 'recovery' ? 'Choose a new password for your Farnivo account.' : 'Choose the workspace that matches how you participate in agriculture.'}</p></div>
+          {mode !== 'recovery' && <div className="grid grid-cols-2 rounded-xl bg-stone-100 p-1 mb-5">{(['login', 'signup'] as const).map((item) => <button key={item} onClick={() => switchMode(item)} className={`rounded-lg py-2 text-xs font-black ${mode === item ? 'bg-white text-[#1B4332] shadow-sm' : 'text-stone-500'}`}>{item === 'login' ? 'Sign in' : 'Register'}</button>)}</div>}
+          <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+            {mode === 'signup' && <div><label className="block text-xs font-bold text-stone-700 mb-1.5">Full name</label><div className="relative"><UserIcon size={16} className="absolute left-3 top-3 text-stone-400" /><input required minLength={2} maxLength={100} value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" placeholder="e.g. Farai Nyoni" className="w-full rounded-xl border border-stone-300 py-2.5 pl-9 pr-3 text-sm focus:border-[#1B4332] focus:outline-none focus:ring-2 focus:ring-[#81B29A]/30" /></div></div>}
+            {mode !== 'reset' && <fieldset><legend className="block text-xs font-bold text-stone-700 mb-1.5">{mode === 'login' ? 'Sign in to' : 'I am joining as'}</legend><div className={`grid gap-3 ${mode === 'login' ? 'grid-cols-3' : 'grid-cols-2'}`}>{roleCard('farmer', 'Farmer', 'Manage farm opportunities', Sprout)}{roleCard('investor', 'Investor', 'Explore vetted farm ventures', TrendingUp)}{mode === 'login' && roleCard('admin', 'Admin', 'Authorized operators only', Shield)}</div></fieldset>}
+            <div><label className="block text-xs font-bold text-stone-700 mb-1.5">Email address</label><div className="relative"><Mail size={16} className="absolute left-3 top-3 text-stone-400" /><input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" placeholder="name@example.com" className="w-full rounded-xl border border-stone-300 py-2.5 pl-9 pr-3 text-sm focus:border-[#1B4332] focus:outline-none focus:ring-2 focus:ring-[#81B29A]/30" /></div></div>
+            {mode !== 'reset' && <div><label className="block text-xs font-bold text-stone-700 mb-1.5">{mode === 'recovery' ? 'New password' : 'Password'}</label><div className="relative"><Lock size={16} className="absolute left-3 top-3 text-stone-400" /><input type={showPassword ? 'text' : 'password'} required minLength={mode === 'signup' || mode === 'recovery' ? 12 : 1} maxLength={128} value={password} onChange={(e) => setPassword(e.target.value)} autoComplete={mode === 'login' ? 'current-password' : 'new-password'} placeholder={mode === 'signup' || mode === 'recovery' ? '12+ characters, upper/lower case + number' : 'Your password'} className="w-full rounded-xl border border-stone-300 py-2.5 pl-9 pr-10 text-sm focus:border-[#1B4332] focus:outline-none focus:ring-2 focus:ring-[#81B29A]/30" /><button type="button" onClick={() => setShowPassword(!showPassword)} aria-label={showPassword ? 'Hide password' : 'Show password'} className="absolute right-3 top-2.5 text-stone-400">{showPassword ? <EyeOff size={17} /> : <Eye size={17} />}</button></div>{(mode === 'signup' || mode === 'recovery') && <p className="mt-1.5 text-[10px] text-stone-500">Use 12+ characters with upper-case, lower-case, and a number.</p>}</div>}
+            {mode === 'recovery' && <div><label className="block text-xs font-bold text-stone-700 mb-1.5">Confirm new password</label><div className="relative"><Lock size={16} className="absolute left-3 top-3 text-stone-400" /><input type="password" required minLength={12} maxLength={128} value={confirmationPassword} onChange={(e) => setConfirmationPassword(e.target.value)} autoComplete="new-password" placeholder="Re-enter your new password" className="w-full rounded-xl border border-stone-300 py-2.5 pl-9 pr-3 text-sm focus:border-[#1B4332] focus:outline-none focus:ring-2 focus:ring-[#81B29A]/30" /></div></div>}
+            {mode === 'login' && <button type="button" onClick={() => switchMode('reset')} className="text-xs font-bold text-[#1B4332] hover:text-[#143526]">Forgot password?</button>}
+            {error && <p role="alert" className="rounded-xl bg-rose-50 border border-rose-100 px-3 py-2 text-xs font-semibold text-rose-700">{error}</p>}
+            <button disabled={isSubmitting} type="submit" className="w-full rounded-xl bg-[#1B4332] hover:bg-[#143526] disabled:opacity-60 py-3 text-sm font-black text-white transition">{isSubmitting ? 'Please wait…' : mode === 'reset' ? 'Send reset link' : mode === 'recovery' ? 'Update password' : mode === 'login' ? `Sign in as ${role}` : `Create ${role} account`}</button>
+            {mode === 'reset' && <button type="button" onClick={() => switchMode('login')} className="w-full text-xs font-bold text-stone-500 hover:text-stone-700">Back to sign in</button>}
+          </form>
+          <p className="mt-5 flex items-center justify-center gap-1.5 text-[11px] text-stone-500"><ShieldCheck size={14} className="text-[#718355]" /> Secure authentication and private sessions.</p>
         </div>
-
-        <form onSubmit={handleSubmit} className="p-6 space-y-4 text-xs sm:text-sm">
-          {mode === 'signup' && (
-            <>
-              <div className="space-y-1">
-                <label className="block text-xs font-bold text-stone-700 uppercase">Full Name</label>
-                <input
-                  type="text"
-                  required
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  placeholder="e.g. Farai Nyoni"
-                  className="w-full p-2.5 rounded-xl border border-stone-300 text-stone-900"
-                />
-              </div>
-
-              <div className="space-y-1">
-                <label className="block text-xs font-bold text-stone-700 uppercase">Account Type</label>
-                <div className="grid grid-cols-3 gap-2">
-                  {(['farmer', 'investor', 'buyer'] as UserRole[]).map((r) => (
-                    <button
-                      key={r}
-                      type="button"
-                      onClick={() => setRole(r)}
-                      className={`p-2.5 rounded-xl border text-xs font-bold capitalize transition-colors ${
-                        role === r
-                          ? 'border-emerald-700 bg-emerald-50 text-emerald-900 ring-2 ring-emerald-600'
-                          : 'border-stone-200 text-stone-700 hover:bg-stone-50'
-                      }`}
-                    >
-                      {r}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </>
-          )}
-
-          <div className="space-y-1">
-            <label className="block text-xs font-bold text-stone-700 uppercase">Email Address</label>
-            <input
-              type="email"
-              required
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="name@example.com"
-              className="w-full p-2.5 rounded-xl border border-stone-300 text-stone-900"
-            />
-          </div>
-
-          <div className="space-y-1">
-            <label className="block text-xs font-bold text-stone-700 uppercase">Password</label>
-            <input
-              type="password"
-              required
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="••••••••"
-              className="w-full p-2.5 rounded-xl border border-stone-300 text-stone-900"
-            />
-          </div>
-
-          <button
-            type="submit"
-            className="w-full py-3 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold shadow-md transition-colors text-sm"
-          >
-            {mode === 'login' ? 'Sign In' : 'Create Account'}
-          </button>
-
-          <div className="text-center pt-2">
-            <button
-              type="button"
-              onClick={() => setMode(mode === 'login' ? 'signup' : 'login')}
-              className="text-xs text-emerald-700 hover:underline font-semibold"
-            >
-              {mode === 'login'
-                ? "Don't have an account? Sign up"
-                : 'Already have an account? Sign in'}
-            </button>
-          </div>
-        </form>
       </div>
     </div>
   );

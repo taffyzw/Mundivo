@@ -17,6 +17,8 @@ import {
   AdminAnnouncement,
   AdminPlatformSettings,
   FarmAiMetric,
+  GroupProject,
+  GroupProjectCommitment,
 } from '../types';
 
 export const DEMO_USERS: User[] = [
@@ -28,7 +30,7 @@ export const DEMO_USERS: User[] = [
     role: 'farmer',
     country: 'Zimbabwe',
     city: 'Bindura, Mashonaland Central',
-    avatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=300&auto=format&fit=crop&q=80',
+    avatar: 'https://images.unsplash.com/photo-1504593811423-6dd665756598?w=300&auto=format&fit=crop&q=80',
     bio: 'Lead agronomist & commercial farmer with 14 years managing grain and oilseed rotation in the Mazowe valley basin.',
     verificationStatus: 'verified',
     badges: ['verified_farmer', 'verified_farm'],
@@ -273,6 +275,94 @@ export const DEMO_INVESTOR_PROFILES: Record<string, InvestorProfile> = {
     activeInvestmentsCount: 5,
   },
 };
+
+export const DEMO_GROUP_PROJECTS: GroupProject[] = [
+  {
+    id: 'group_project_1',
+    farmId: 'farm_green_valley',
+    farmerId: 'user_farmer_1',
+    farmerName: 'Tendai Moyo',
+    farmName: 'Green Valley Commercial Farm',
+    projectName: 'Summer Maize Expansion',
+    description: 'Expansion of certified white maize production with irrigation resilience and climate-smart input financing for the next harvest cycle.',
+    cropType: 'Maize',
+    location: 'Bindura North, Mashonaland Central, Zimbabwe',
+    farmSize: 180,
+    fundingTarget: 10000,
+    minimumContribution: 500,
+    maximumContribution: 2500,
+    projectDuration: 9,
+    expectedProduction: '420 metric tonnes of maize',
+    expectedRevenue: 18000,
+    projectedInvestorReturn: 17.5,
+    status: 'OPEN',
+    amountCommitted: 4200,
+    numberOfInvestors: 3,
+    createdDate: '2025-02-22',
+    verificationStatus: 'approved',
+    images: [
+      'https://images.unsplash.com/photo-1625246333195-78d9c38ad449?w=800&auto=format&fit=crop&q=80',
+      'https://images.unsplash.com/photo-1500937386664-56d1dfef3854?w=800&auto=format&fit=crop&q=80',
+    ],
+    publicFarmerName: 'Tendai Moyo',
+    publicFarmName: 'Green Valley Commercial Farm',
+    verificationBadge: 'Verified Farm',
+  },
+  {
+    id: 'group_project_2',
+    farmId: 'farm_mazowe_citrus',
+    farmerId: 'user_farmer_2',
+    farmerName: 'Chipo Sithole',
+    farmName: 'Mazowe Citrus & Solar Horticulture',
+    projectName: 'Solar Greenhouse Expansion',
+    description: 'Scale greenhouse tomato and citrus operations using solar irrigation and export-grade cold chain support.',
+    cropType: 'Greenhouse Tomatoes',
+    location: 'Mazowe, Mashonaland Central, Zimbabwe',
+    farmSize: 65,
+    fundingTarget: 15000,
+    minimumContribution: 750,
+    maximumContribution: 3000,
+    projectDuration: 12,
+    expectedProduction: '90 tonnes of premium-grade produce',
+    expectedRevenue: 26000,
+    projectedInvestorReturn: 19,
+    status: 'OPEN',
+    amountCommitted: 7500,
+    numberOfInvestors: 4,
+    createdDate: '2025-02-15',
+    verificationStatus: 'approved',
+    images: [
+      'https://images.unsplash.com/photo-1589923188900-85dae523342b?w=800&auto=format&fit=crop&q=80',
+      'https://images.unsplash.com/photo-1592417817098-8f3d6eb22509?w=800&auto=format&fit=crop&q=80',
+    ],
+    publicFarmerName: 'Chipo Sithole',
+    publicFarmName: 'Mazowe Citrus & Solar Horticulture',
+    verificationBadge: 'Verified Farm',
+  },
+];
+
+export const DEMO_GROUP_PROJECT_COMMITMENTS: GroupProjectCommitment[] = [
+  {
+    id: 'group_commit_1',
+    projectId: 'group_project_1',
+    investorId: 'user_investor_1',
+    investorName: 'Simba Makoni',
+    amount: 1500,
+    commitmentDate: '2025-02-28',
+    status: 'COMMITTED',
+    projectName: 'Summer Maize Expansion',
+  },
+  {
+    id: 'group_commit_2',
+    projectId: 'group_project_2',
+    investorId: 'user_investor_2',
+    investorName: 'Nicole Davies',
+    amount: 2000,
+    commitmentDate: '2025-03-02',
+    status: 'COMMITTED',
+    projectName: 'Solar Greenhouse Expansion',
+  },
+];
 
 export const DEMO_INVESTOR_CARDS: InvestorCard[] = [
   {

@@ -3,13 +3,597 @@ import path from "path";
 import { createServer as createViteServer } from "vite";
 import { GoogleGenAI } from "@google/genai";
 import dotenv from "dotenv";
+import crypto from "crypto";
+import fs from "fs";
+import multer from "multer";
 
 dotenv.config();
 
 const app = express();
 const PORT = 3000;
 
+app.disable("x-powered-by");
+app.use((req, res, next) => {
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("X-Frame-Options", "DENY");
+  res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
+  res.setHeader("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
+  next();
+});
 app.use(express.json({ limit: "25mb" }));
+
+// Ensure uploads directory exists
+const uploadsDir = path.join(process.cwd(), "uploads", "documents");
+if (!fs.existsSync(uploadsDir)) {
+  fs.mkdirSync(uploadsDir, { recursive: true });
+}
+
+// Configure multer for file uploads
+const storage = multer.diskStorage({
+  destination: (req, file, cb) => {
+    cb(null, uploadsDir);
+  },
+  filename: (req, file, cb) => {
+    const ext = path.extname(file.originalname);
+    cb(null, `${crypto.randomUUID()}${ext.toLowerCase()}`);
+  },
+});
+
+const upload = multer({
+  storage,
+  limits: { fileSize: 10 * 1024 * 1024 },
+  fileFilter: (req, file, cb) => {
+    const allowedTypes: Record<string, string[]> = {
+      "application/pdf": [".pdf"],
+      "image/jpeg": [".jpg", ".jpeg"],
+      "image/png": [".png"],
+      "application/msword": [".doc"],
+      "application/vnd.openxmlformats-officedocument.wordprocessingml.document": [".docx"],
+    };
+    const extension = path.extname(file.originalname).toLowerCase();
+    if (allowedTypes[file.mimetype]?.includes(extension)) {
+      cb(null, true);
+    } else {
+      cb(new Error("Invalid file type. Allowed: PDF, JPG, PNG, DOC, DOCX"));
+    }
+  },
+});
+
+/**
+ * Authentication is deliberately server-owned: the browser only receives an
+ * opaque, httpOnly session cookie. Password hashes and session identifiers are
+ * never written to the React bundle or localStorage.
+ *
+ * This in-memory store is suitable for the current single-instance prototype.
+ * Deployments should replace it with a shared database/session store before
+ * running more than one server instance.
+ */
+type AccountRole = "farmer" | "investor" | "admin";
+type Account = { id: string; name: string; email: string; role: AccountRole; passwordHash: string; createdAt: string };
+type Session = { userId: string; expiresAt: number };
+const accounts = new Map<string, Account>();
+const sessions = new Map<string, Session>();
+const authAttempts = new Map<string, { count: number; resetAt: number }>();
+const SESSION_COOKIE = "farnivo_session";
+const SESSION_TTL_MS = 1000 * 60 * 60 * 12;
+
+function normaliseEmail(value: unknown) {
+  return typeof value === "string" ? value.trim().toLowerCase() : "";
+}
+
+function publicUser(account: Account) {
+  return {
+    id: account.id,
+    name: account.name,
+    email: account.email,
+    role: account.role,
+    phone: "",
+    country: "Zimbabwe",
+    city: "Zimbabwe",
+    avatar: `https://ui-avatars.com/api/?name=${encodeURIComponent(account.name)}&background=1B4332&color=fff&bold=true`,
+    bio: account.role === "farmer" ? "Zimbabwean farmer on Farnivo." : "Investor supporting Zimbabwean agriculture.",
+    verified: false,
+    verificationStatus: "pending",
+    status: "active",
+    accountStatus: "active",
+    createdAt: account.createdAt,
+  };
+}
+
+function hashPassword(password: string) {
+  const salt = crypto.randomBytes(16).toString("hex");
+  const derived = crypto.scryptSync(password, salt, 64).toString("hex");
+  return `scrypt$${salt}$${derived}`;
+}
+
+function verifyPassword(password: string, stored: string) {
+  const [algorithm, salt, expected] = stored.split("$");
+  if (algorithm !== "scrypt" || !salt || !expected) return false;
+  const actual = crypto.scryptSync(password, salt, 64).toString("hex");
+  return crypto.timingSafeEqual(Buffer.from(actual, "hex"), Buffer.from(expected, "hex"));
+}
+
+function readCookie(header?: string) {
+  const match = header?.split(";").map((entry) => entry.trim()).find((entry) => entry.startsWith(`${SESSION_COOKIE}=`));
+  return match?.slice(SESSION_COOKIE.length + 1);
+}
+
+function sessionCookie(value: string, maxAge = SESSION_TTL_MS) {
+  const secure = process.env.NODE_ENV === "production" ? "; Secure" : "";
+  return `${SESSION_COOKIE}=${value}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${Math.floor(maxAge / 1000)}${secure}`;
+}
+
+function getSessionUser(req: express.Request) {
+  const token = readCookie(req.headers.cookie);
+  if (!token) return null;
+  const session = sessions.get(token);
+  if (!session || session.expiresAt < Date.now()) {
+    if (token) sessions.delete(token);
+    return null;
+  }
+  return [...accounts.values()].find((account) => account.id === session.userId) ?? null;
+}
+
+function requireAuth(req: express.Request, res: express.Response) {
+  const account = getSessionUser(req);
+  if (!account) {
+    res.status(401).json({ error: "Authentication required." });
+    return null;
+  }
+  return account;
+}
+
+function requireAdmin(req: express.Request, res: express.Response) {
+  const account = requireAuth(req, res);
+  if (!account) return null;
+  if (account.role !== "admin") {
+    res.status(403).json({ error: "Administrator access required." });
+    return null;
+  }
+  return account;
+}
+
+function createSession(account: Account, res: express.Response) {
+  const token = crypto.randomBytes(32).toString("base64url");
+  sessions.set(token, { userId: account.id, expiresAt: Date.now() + SESSION_TTL_MS });
+  res.setHeader("Set-Cookie", sessionCookie(token));
+}
+
+function validatePassword(password: unknown) {
+  return typeof password === "string" && password.length >= 12 && password.length <= 128 && /[a-z]/.test(password) && /[A-Z]/.test(password) && /\d/.test(password);
+}
+
+function checkAuthRateLimit(req: express.Request, res: express.Response) {
+  const key = req.ip || "unknown";
+  const now = Date.now();
+  const current = authAttempts.get(key);
+  if (!current || current.resetAt < now) {
+    authAttempts.set(key, { count: 1, resetAt: now + 15 * 60 * 1000 });
+    return true;
+  }
+  current.count += 1;
+  if (current.count > 12) {
+    res.status(429).json({ error: "Too many sign-in attempts. Please wait 15 minutes and try again." });
+    return false;
+  }
+  return true;
+}
+
+app.post("/api/auth/register", (req, res) => {
+  if (!checkAuthRateLimit(req, res)) return;
+  const { name, password, role } = req.body || {};
+  const email = normaliseEmail(req.body?.email);
+  if (typeof name !== "string" || name.trim().length < 2 || name.trim().length > 100) return res.status(400).json({ error: "Enter a valid full name." });
+  if (!/^\S+@\S+\.\S+$/.test(email) || email.length > 254) return res.status(400).json({ error: "Enter a valid email address." });
+  // Administrative accounts must be provisioned server-side, never through public registration.
+  if (role !== "farmer" && role !== "investor") return res.status(400).json({ error: "Choose Farmer or Investor." });
+  if (!validatePassword(password)) return res.status(400).json({ error: "Use 12+ characters with upper-case, lower-case, and a number." });
+  if (accounts.has(email)) return res.status(409).json({ error: "An account already exists for this email. Please sign in." });
+
+  const account: Account = { id: crypto.randomUUID(), name: name.trim(), email, role, passwordHash: hashPassword(password), createdAt: new Date().toISOString().slice(0, 10) };
+  accounts.set(email, account);
+  createSession(account, res);
+  return res.status(201).json({ user: publicUser(account) });
+});
+
+app.post("/api/auth/login", (req, res) => {
+  if (!checkAuthRateLimit(req, res)) return;
+  const email = normaliseEmail(req.body?.email);
+  const password = req.body?.password;
+  const requestedRole = req.body?.role;
+  const account = accounts.get(email);
+  // Deliberately use the same response for missing accounts and bad passwords.
+  if (!account || typeof password !== "string" || !verifyPassword(password, account.passwordHash)) return res.status(401).json({ error: "Email or password is incorrect." });
+  if (requestedRole !== account.role) return res.status(403).json({ error: `This account is registered as a ${account.role}. Use the ${account.role} sign-in.` });
+  createSession(account, res);
+  return res.json({ user: publicUser(account) });
+});
+
+app.get("/api/auth/session", (req, res) => {
+  const account = getSessionUser(req);
+  if (!account) return res.status(401).json({ error: "No active session." });
+  return res.json({ user: publicUser(account) });
+});
+
+app.post("/api/auth/logout", (req, res) => {
+  const token = readCookie(req.headers.cookie);
+  if (token) sessions.delete(token);
+  res.setHeader("Set-Cookie", sessionCookie("", 0));
+  return res.status(204).end();
+});
+
+const initialAdminEmail = normaliseEmail(process.env.ADMIN_EMAIL);
+const initialAdminPassword = process.env.ADMIN_PASSWORD;
+if (initialAdminEmail && initialAdminPassword) {
+  if (!validatePassword(initialAdminPassword)) {
+    throw new Error("ADMIN_PASSWORD must meet the application password requirements.");
+  }
+  const existingAdmin = accounts.get(initialAdminEmail);
+  if (existingAdmin && existingAdmin.role !== "admin") {
+    throw new Error("ADMIN_EMAIL is already assigned to a non-admin account.");
+  }
+  if (!existingAdmin) {
+    const initialAdmin: Account = {
+      id: crypto.randomUUID(),
+      name: process.env.ADMIN_NAME?.trim() || "Farnivo Administrator",
+      email: initialAdminEmail,
+      role: "admin",
+      passwordHash: hashPassword(initialAdminPassword),
+      createdAt: new Date().toISOString().slice(0, 10),
+    };
+    accounts.set(initialAdminEmail, initialAdmin);
+  }
+}
+
+// Group project MVP persistence: in-memory maps intentionally kept server-side so this
+// prototype can migrate to a durable database without changing the API contract.
+type GroupProjectStatus = "DRAFT" | "PENDING_REVIEW" | "OPEN" | "FULLY_FUNDED" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED";
+type GroupProjectVerificationStatus = "draft" | "pending" | "approved" | "rejected";
+type GroupProjectCommitmentStatus = "COMMITTED" | "CANCELLED" | "COMPLETED";
+
+type GroupProjectRecord = {
+  id: string;
+  farmId: string;
+  farmerId: string;
+  farmerName: string;
+  farmName: string;
+  projectName: string;
+  description: string;
+  cropType: string;
+  location: string;
+  farmSize: number;
+  fundingTarget: number;
+  minimumContribution: number;
+  maximumContribution?: number;
+  projectDuration: number;
+  expectedProduction: string;
+  expectedRevenue: number;
+  projectedInvestorReturn: number;
+  status: GroupProjectStatus;
+  amountCommitted: number;
+  numberOfInvestors: number;
+  createdDate: string;
+  verificationStatus: GroupProjectVerificationStatus;
+  rejectionReason?: string;
+  images: string[];
+  publicFarmerName?: string;
+  publicFarmName?: string;
+  verificationBadge?: string;
+};
+
+type GroupProjectCommitmentRecord = {
+  id: string;
+  projectId: string;
+  investorId: string;
+  investorName: string;
+  amount: number;
+  commitmentDate: string;
+  status: GroupProjectCommitmentStatus;
+  projectName?: string;
+};
+
+const groupProjects = new Map<string, GroupProjectRecord>();
+const groupProjectCommitments = new Map<string, GroupProjectCommitmentRecord>();
+
+function normaliseProjectPayload(body: any) {
+  return {
+    farmId: typeof body?.farmId === 'string' ? body.farmId.trim() : '',
+    farmName: typeof body?.farmName === 'string' ? body.farmName.trim() : '',
+    projectName: typeof body?.projectName === 'string' ? body.projectName.trim() : '',
+    description: typeof body?.description === 'string' ? body.description.trim() : '',
+    cropType: typeof body?.cropType === 'string' ? body.cropType.trim() : '',
+    location: typeof body?.location === 'string' ? body.location.trim() : '',
+    farmSize: Number(body?.farmSize) || 0,
+    fundingTarget: Number(body?.fundingTarget) || 0,
+    minimumContribution: Number(body?.minimumContribution) || 0,
+    maximumContribution: body?.maximumContribution === undefined || body?.maximumContribution === null || body?.maximumContribution === '' ? undefined : Number(body.maximumContribution) || 0,
+    projectDuration: Number(body?.projectDuration) || 0,
+    expectedProduction: typeof body?.expectedProduction === 'string' ? body.expectedProduction.trim() : '',
+    expectedRevenue: Number(body?.expectedRevenue) || 0,
+    projectedInvestorReturn: Number(body?.projectedInvestorReturn) || 0,
+    images: Array.isArray(body?.images) ? body.images.filter((item: unknown) => typeof item === 'string' && item.trim()) : [],
+    projectPhotos: Array.isArray(body?.projectPhotos) ? body.projectPhotos.filter((item: unknown) => typeof item === 'string' && item.trim()) : [],
+  };
+}
+
+function calculateProjectInvestorCount(projectId: string) {
+  return [...groupProjectCommitments.values()].filter((commitment) => commitment.projectId === projectId && commitment.status === 'COMMITTED').reduce((acc, curr) => {
+    const seen = new Set<string>();
+    const key = `${curr.projectId}:${curr.investorId}`;
+    if (!seen.has(key)) {
+      seen.add(key);
+      return acc + 1;
+    }
+    return acc;
+  }, 0);
+}
+
+app.get('/api/group-projects', (req, res) => {
+  const account = getSessionUser(req);
+  if (!account) return res.status(401).json({ error: 'Sign in to access group projects.' });
+
+  const projects = [...groupProjects.values()].sort((a, b) => new Date(b.createdDate).getTime() - new Date(a.createdDate).getTime());
+  const filtered = account.role === 'farmer'
+    ? projects.filter((project) => project.farmerId === account.id)
+    : account.role === 'investor'
+      ? projects.filter((project) => project.status === 'OPEN' && project.verificationStatus === 'approved')
+      : projects;
+
+  const commitments = [...groupProjectCommitments.values()].filter((commitment) => {
+    if (account.role === 'farmer') return account.id === groupProjects.get(commitment.projectId)?.farmerId;
+    if (account.role === 'investor') return commitment.investorId === account.id;
+    return true;
+  });
+
+  return res.json({ projects: filtered, commitments });
+});
+
+app.post('/api/group-projects', (req, res) => {
+  const account = getSessionUser(req);
+  if (!account) return res.status(401).json({ error: 'Sign in to create a project.' });
+  if (account.role !== 'farmer') return res.status(403).json({ error: 'Only farmers can create group projects.' });
+
+  const payload = normaliseProjectPayload(req.body || {});
+  if (!payload.farmId || !payload.projectName || !payload.description || !payload.cropType || !payload.location || !payload.farmSize || !payload.fundingTarget || !payload.minimumContribution || !payload.projectDuration || !payload.expectedProduction || !payload.expectedRevenue || !payload.projectedInvestorReturn) {
+    return res.status(400).json({ error: 'All project fields are required.' });
+  }
+  if (payload.fundingTarget < 1000) return res.status(400).json({ error: 'Funding target must be at least $1,000.' });
+  if (payload.minimumContribution <= 0) return res.status(400).json({ error: 'Minimum contribution must be greater than zero.' });
+  if (payload.maximumContribution && payload.maximumContribution < payload.minimumContribution) return res.status(400).json({ error: 'Maximum contribution cannot be lower than the minimum contribution.' });
+  if (payload.maximumContribution && payload.maximumContribution > payload.fundingTarget) return res.status(400).json({ error: 'Maximum contribution cannot exceed the project funding target.' });
+  if (payload.projectedInvestorReturn < 5 || payload.projectedInvestorReturn > 60) return res.status(400).json({ error: 'Projected investor return must be between 5% and 60%.' });
+
+  const projectId = `group_project_${Date.now()}_${crypto.randomUUID().slice(0, 8)}`;
+  const project: GroupProjectRecord = {
+    id: projectId,
+    farmId: payload.farmId,
+    farmerId: account.id,
+    farmerName: account.name,
+    farmName: payload.farmName || 'My Farm',
+    projectName: payload.projectName,
+    description: payload.description,
+    cropType: payload.cropType,
+    location: payload.location,
+    farmSize: payload.farmSize,
+    fundingTarget: payload.fundingTarget,
+    minimumContribution: payload.minimumContribution,
+    maximumContribution: payload.maximumContribution || undefined,
+    projectDuration: payload.projectDuration,
+    expectedProduction: payload.expectedProduction,
+    expectedRevenue: payload.expectedRevenue,
+    projectedInvestorReturn: payload.projectedInvestorReturn,
+    status: 'PENDING_REVIEW',
+    amountCommitted: 0,
+    numberOfInvestors: 0,
+    createdDate: new Date().toISOString().split('T')[0],
+    verificationStatus: 'pending',
+    images: (payload.images.length ? payload.images : payload.projectPhotos.length ? payload.projectPhotos : [
+      'https://images.unsplash.com/photo-1501004318641-b39e6451bec6?w=1200&auto=format&fit=crop&q=80',
+    ]),
+    publicFarmerName: account.name,
+    publicFarmName: payload.farmName || 'My Farm',
+    verificationBadge: 'Pending Verification',
+  };
+
+  groupProjects.set(project.id, project);
+  return res.status(201).json({ project, message: 'Group project submitted for verification.' });
+});
+
+app.get('/api/group-projects/:id', (req, res) => {
+  const account = getSessionUser(req);
+  if (!account) return res.status(401).json({ error: 'Sign in to access this project.' });
+  const project = groupProjects.get(req.params.id);
+  if (!project) return res.status(404).json({ error: 'Project not found.' });
+  const isOwner = project.farmerId === account.id;
+  const isAdmin = account.role === 'admin';
+  const isInvestor = account.role === 'investor';
+  const canViewAsInvestor = isInvestor && project.status === 'OPEN' && project.verificationStatus === 'approved';
+  if (!isOwner && !isAdmin && !canViewAsInvestor) return res.status(404).json({ error: 'Project not found.' });
+  return res.json({ project });
+});
+
+app.post('/api/group-projects/:id/commit', (req, res) => {
+  const account = getSessionUser(req);
+  if (!account) return res.status(401).json({ error: 'Sign in to make an investment commitment.' });
+  if (account.role !== 'investor') return res.status(403).json({ error: 'Only investors can commit to group projects.' });
+
+  const project = groupProjects.get(req.params.id);
+  if (!project) return res.status(404).json({ error: 'Project not found.' });
+  if (project.status !== 'OPEN' || project.verificationStatus !== 'approved') return res.status(400).json({ error: 'This project is not open for investment commitments.' });
+
+  const rawAmount = Number(req.body?.amount);
+  if (!Number.isFinite(rawAmount) || rawAmount <= 0) return res.status(400).json({ error: 'Contribution amount must be a positive number.' });
+  if (rawAmount < project.minimumContribution) return res.status(400).json({ error: `Contribution must be at least $${project.minimumContribution.toLocaleString()}.` });
+  if (project.maximumContribution && rawAmount > project.maximumContribution) return res.status(400).json({ error: `Contribution cannot exceed the maximum contribution of $${project.maximumContribution.toLocaleString()}.` });
+
+  const remainingFunding = Math.max(project.fundingTarget - project.amountCommitted, 0);
+  if (rawAmount > remainingFunding) return res.status(400).json({ error: 'Contribution exceeds remaining funding.' });
+
+  const duplicate = [...groupProjectCommitments.values()].some((commitment) => commitment.projectId === project.id && commitment.investorId === account.id && commitment.status === 'COMMITTED');
+  if (duplicate) return res.status(409).json({ error: 'You already have an active commitment on this project.' });
+
+  const commitmentId = `group_commit_${Date.now()}_${crypto.randomUUID().slice(0, 8)}`;
+  const commitment: GroupProjectCommitmentRecord = {
+    id: commitmentId,
+    projectId: project.id,
+    investorId: account.id,
+    investorName: account.name,
+    amount: rawAmount,
+    commitmentDate: new Date().toISOString().split('T')[0],
+    status: 'COMMITTED',
+    projectName: project.projectName,
+  };
+
+  groupProjectCommitments.set(commitment.id, commitment);
+
+  const updatedCommitted = project.amountCommitted + rawAmount;
+  project.amountCommitted = updatedCommitted;
+  project.numberOfInvestors = [...new Set([...groupProjectCommitments.values()].filter((entry) => entry.projectId === project.id).map((entry) => entry.investorId))].length;
+  if (updatedCommitted >= project.fundingTarget) {
+    project.status = 'FULLY_FUNDED';
+  }
+
+  return res.json({ commitment, project, message: 'Investment commitment saved. No money transferred.' });
+});
+
+app.post('/api/group-projects/:id/review', (req, res) => {
+  const account = requireAdmin(req, res);
+  if (!account) return;
+
+  const project = groupProjects.get(req.params.id);
+  if (!project) return res.status(404).json({ error: 'Project not found.' });
+
+  const status = req.body?.status;
+  if (status !== 'approved' && status !== 'rejected') return res.status(400).json({ error: 'Review status must be approved or rejected.' });
+
+  if (status === 'approved') {
+    project.verificationStatus = 'approved';
+    project.status = 'OPEN';
+    project.verificationBadge = 'Verified Farm';
+    project.rejectionReason = undefined;
+  } else {
+    if (!req.body?.reason || String(req.body.reason).trim().length < 5) {
+      return res.status(400).json({ error: 'A rejection reason is required.' });
+    }
+    project.verificationStatus = 'rejected';
+    project.status = 'CANCELLED';
+    project.rejectionReason = String(req.body.reason).trim();
+    project.verificationBadge = 'Rejected';
+  }
+
+  return res.json({ project, message: status === 'approved' ? 'Project approved and opened for funding.' : 'Project rejected.' });
+});
+
+// Farmer Profile Storage (in-memory; replace with database in production)
+type FarmerProfileData = {
+  userId: string;
+  farmName: string;
+  location: string;
+  province: string;
+  farmSizeHa: number;
+  landTenure: string;
+  leaseNumber: string;
+  crops: string[];
+  fundingRequired: number;
+  projectedReturnPercent: number;
+  expectedDurationMonths: number;
+  purpose: string;
+  documents: { name: string; path: string; type: string; uploadedAt: string }[];
+  createdAt: string;
+  updatedAt: string;
+};
+const farmerProfiles = new Map<string, FarmerProfileData>();
+
+// Save Farmer Profile
+app.post("/api/farmer/profile", (req, res) => {
+  const account = getSessionUser(req);
+  if (!account) return res.status(401).json({ error: "Sign in to save farm details." });
+  if (account.role !== "farmer") return res.status(403).json({ error: "Only farmers can save farm details." });
+
+  const { farmName, location, province, farmSizeHa, landTenure, leaseNumber, crops, fundingRequired, projectedReturnPercent, expectedDurationMonths, purpose } = req.body || {};
+
+  if (!farmName?.trim() || !location?.trim() || !province?.trim() || !landTenure?.trim() || farmSizeHa < 1) {
+    return res.status(400).json({ error: "Farm name, location, province, land tenure, and farm size are required." });
+  }
+
+  const existing = farmerProfiles.get(account.id) || { userId: account.id, documents: [], createdAt: new Date().toISOString() };
+
+  const profile: FarmerProfileData = {
+    userId: account.id,
+    farmName: farmName.trim(),
+    location: location.trim(),
+    province: province.trim(),
+    farmSizeHa: Number(farmSizeHa),
+    landTenure: landTenure.trim(),
+    leaseNumber: leaseNumber?.trim() || "",
+    crops: Array.isArray(crops) ? crops.filter((c: any) => typeof c === "string" && c.trim()) : [],
+    fundingRequired: Number(fundingRequired) || 0,
+    projectedReturnPercent: Number(projectedReturnPercent) || 0,
+    expectedDurationMonths: Number(expectedDurationMonths) || 0,
+    purpose: purpose?.trim() || "",
+    documents: existing.documents,
+    createdAt: existing.createdAt,
+    updatedAt: new Date().toISOString(),
+  };
+
+  farmerProfiles.set(account.id, profile);
+  return res.json({ profile, message: "Farm details saved successfully." });
+});
+
+// Upload Verification Document
+app.post("/api/farmer/document", upload.single("document"), (req, res) => {
+  const account = getSessionUser(req);
+  if (!account) return res.status(401).json({ error: "Sign in to upload documents." });
+  if (account.role !== "farmer") return res.status(403).json({ error: "Only farmers can upload documents." });
+
+  if (!req.file) return res.status(400).json({ error: "No file uploaded." });
+
+  const { documentType } = req.body || {};
+  if (!documentType?.trim()) return res.status(400).json({ error: "Document type is required." });
+
+  const profile = farmerProfiles.get(account.id);
+  if (!profile) return res.status(400).json({ error: "Farm details must be saved before uploading documents." });
+
+  const docRecord = {
+    name: req.file.originalname,
+    path: `/uploads/documents/${req.file.filename}`,
+    type: documentType.trim(),
+    uploadedAt: new Date().toISOString(),
+  };
+
+  profile.documents.push(docRecord);
+  profile.updatedAt = new Date().toISOString();
+  farmerProfiles.set(account.id, profile);
+
+  return res.json({ document: docRecord, profile, message: "Document uploaded successfully." });
+});
+
+// Fetch Farmer Profile
+app.get("/api/farmer/profile", (req, res) => {
+  const account = getSessionUser(req);
+  if (!account) return res.status(401).json({ error: "Sign in to view farm details." });
+
+  const profile = farmerProfiles.get(account.id);
+  if (!profile) return res.status(404).json({ error: "Farm profile not found." });
+
+  return res.json({ profile });
+});
+
+// Serve uploaded documents (private: only farmer can access their own)
+app.get("/uploads/documents/:filename", (req, res) => {
+  const account = getSessionUser(req);
+  if (!account) return res.status(401).json({ error: "Sign in to access documents." });
+
+  const filePath = path.join(uploadsDir, req.params.filename);
+  if (!fs.existsSync(filePath)) return res.status(404).json({ error: "File not found." });
+
+  // Ensure the file belongs to this farmer by checking if it's in their profile
+  const profile = farmerProfiles.get(account.id);
+  const fileExists = profile?.documents?.some((doc: any) => doc.path === `/uploads/documents/${req.params.filename}`);
+  if (!fileExists) return res.status(403).json({ error: "Access denied." });
+
+  res.download(filePath);
+});
 
 // Lazy initialize Gemini client
 let genAIClient: GoogleGenAI | null = null;
@@ -50,9 +634,17 @@ app.get("/api/health", (req, res) => {
 
 // Farm AI Chat Endpoint
 app.post("/api/ai/chat", async (req, res) => {
-  const { message = "", conversationHistory = [], imageBase64, imageMimeType, farmContext } = req.body || {};
+  const account = getSessionUser(req);
+  if (!account) return res.status(401).json({ error: "Sign in to use Farm AI." });
+  const { message = "", conversationHistory = [], imageBase64, imageMimeType } = req.body || {};
 
-  if (!message && !imageBase64) {
+  if (typeof message !== "string" || message.length > 4000 || (imageBase64 && (typeof imageBase64 !== "string" || imageBase64.length > 12_000_000))) {
+    return res.status(400).json({ error: "Message or image is outside the allowed size." });
+  }
+  if (imageMimeType && !["image/jpeg", "image/png", "image/webp"].includes(imageMimeType)) {
+    return res.status(400).json({ error: "Use a JPEG, PNG, or WebP image." });
+  }
+  if (!message.trim() && !imageBase64) {
     return res.status(400).json({ error: "Message or image is required" });
   }
 
@@ -60,7 +652,7 @@ app.post("/api/ai/chat", async (req, res) => {
 
   // If Gemini client is unavailable or not configured, immediately use the local agronomy engine
   if (!ai) {
-    const fallbackResponse = generateLocalAgriculturalResponse(message, farmContext);
+    const fallbackResponse = generateLocalAgriculturalResponse(message, { farmerName: account.name, role: account.role, location: "Zimbabwe" });
     return res.json({
       reply: fallbackResponse,
       source: "farnivo-agronomy-engine",
@@ -105,9 +697,7 @@ Guidelines for your responses:
     }
     if (message) {
       currentParts.push({
-        text: farmContext 
-          ? `[Farmer Context: Location: ${farmContext.location || 'Zimbabwe'}, Role: ${farmContext.role || 'Farmer'}, Name: ${farmContext.farmerName || 'User'}]\n\nUser Question: ${message}` 
-          : message,
+        text: `[Farmer Context: Location: Zimbabwe, Role: ${account.role}, Name: ${account.name}]\n\nUser Question: ${message}`,
       });
     }
 
@@ -134,7 +724,7 @@ Guidelines for your responses:
   } catch (error: any) {
     // Graceful fallback without throwing unhandled exceptions
     console.warn("[Farm AI Notice] Falling back to Agronomy Engine due to:", error?.status || error?.message || "API condition");
-    const fallbackResponse = generateLocalAgriculturalResponse(message, farmContext);
+    const fallbackResponse = generateLocalAgriculturalResponse(message, { farmerName: account.name, role: account.role, location: "Zimbabwe" });
     return res.json({
       reply: fallbackResponse,
       source: "fallback-agronomy-advisor",
@@ -293,7 +883,7 @@ async function startServer() {
     });
     app.use(vite.middlewares);
   } else {
-    const distPath = path.join(process.cwd(), "dist");
+    const distPath = path.join(process.cwd(), "dist", "web");
     app.use(express.static(distPath));
     app.get("*", (req, res) => {
       res.sendFile(path.join(distPath, "index.html"));

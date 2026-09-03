@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
 import {
   User,
   UserRole,
@@ -22,10 +22,15 @@ import {
   AdminAnnouncement,
   AdminPlatformSettings,
   FarmAiMetric,
+  FarmerProfile,
+  GroupProject,
+  GroupProjectCommitment,
 } from '../types';
 import {
   DEMO_USERS,
   DEMO_OPPORTUNITIES,
+  DEMO_GROUP_PROJECTS,
+  DEMO_GROUP_PROJECT_COMMITMENTS,
   DEMO_INVESTOR_CARDS,
   DEMO_MATCHES,
   DEMO_PRODUCTS,
@@ -38,12 +43,23 @@ import {
   DEFAULT_PLATFORM_SETTINGS,
   DEMO_FARM_AI_METRICS,
 } from '../data/mockData';
+import { supabase } from '../lib/supabase';
 
 interface AppContextType {
   currentUser: User;
   currentRole: UserRole;
   setCurrentUser: (user: User) => void;
   switchUserRole: (role: UserRole) => void;
+  isAuthenticated: boolean;
+  isAuthInitializing: boolean;
+  isPasswordRecovery: boolean;
+  setIsPasswordRecovery: (open: boolean) => void;
+  completeAuthentication: (user: User, isNewUser?: boolean) => void;
+  completeSupabaseLogin: (sessionUser: import('@supabase/supabase-js').User) => Promise<void>;
+  completeSupabaseRegistration: (sessionUser: import('@supabase/supabase-js').User) => Promise<void>;
+  completeOnboarding: () => void;
+  isOnboardingComplete: (userId?: string) => boolean;
+  logout: () => Promise<void>;
   activeTab: string;
   setActiveTab: (tab: string) => void;
   
@@ -71,6 +87,8 @@ interface AppContextType {
   // Modals & Selected items
   selectedOpportunity: InvestmentOpportunity | null;
   setSelectedOpportunity: (opp: InvestmentOpportunity | null) => void;
+  selectedGroupProject: GroupProject | null;
+  setSelectedGroupProject: (project: GroupProject | null) => void;
   selectedProduct: Product | null;
   setSelectedProduct: (prod: Product | null) => void;
   isProductUploadOpen: boolean;
@@ -87,8 +105,17 @@ interface AppContextType {
   // Products & Inquiries
   products: Product[];
   addProduct: (product: Omit<Product, 'id' | 'createdAt'>) => void;
+  deleteProduct: (productId: string) => void;
   inquiries: ProductInquiry[];
   createInquiry: (inquiry: Omit<ProductInquiry, 'id' | 'createdAt' | 'status'>) => void;
+
+  // Group Projects and investment commitments
+  groupProjects: GroupProject[];
+  setGroupProjects: React.Dispatch<React.SetStateAction<GroupProject[]>>;
+  groupProjectCommitments: GroupProjectCommitment[];
+  createGroupProject: (payload: Omit<GroupProject, 'id' | 'amountCommitted' | 'numberOfInvestors' | 'createdDate' | 'status' | 'verificationStatus' | 'farmerName' | 'publicFarmerName' | 'publicFarmName' | 'verificationBadge'> & { projectPhotos?: string[]; farmId: string; projectName: string; description: string; cropType: string; location: string; farmSize: number; fundingTarget: number; minimumContribution: number; maximumContribution?: number; projectDuration: number; expectedProduction: string; expectedRevenue: number; projectedInvestorReturn: number; images?: string[];}) => Promise<{ success: boolean; error?: string; project?: GroupProject }>;
+  commitToGroupProject: (projectId: string, amount: number) => Promise<{ success: boolean; error?: string; commitment?: GroupProjectCommitment; project?: GroupProject }>;
+  reviewGroupProject: (projectId: string, status: 'approved' | 'rejected', reason?: string) => Promise<{ success: boolean; error?: string; project?: GroupProject }>;
   
   // Pledges / Investments
   pledges: InvestmentPledge[];
@@ -116,7 +143,12 @@ interface AppContextType {
   handleReportAction: (id: string, status: ReportStatus, resolutionAction?: string, note?: string) => void;
   submitVerificationDoc: (docType: string, docNumber: string, fileName: string) => void;
   submitReport: (reason: any, description: string) => void;
-  
+
+  // Farmer Profile Management
+  farmerProfile: FarmerProfile | null;
+  saveFarmerProfile: (profileData: Omit<FarmerProfile, 'userId'>) => Promise<{ success: boolean; error?: string }>;
+  uploadFarmerDocument: (file: File, documentType: string) => Promise<{ success: boolean; error?: string }>;
+
   // Admin Moderation
   moderateOpportunity: (oppId: string, status: OpportunityModerationStatus, notes?: string) => void;
   moderateProduct: (prodId: string, status: ProductModerationStatus, notes?: string) => void;
@@ -159,6 +191,26 @@ interface AppContextType {
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
 
+const GUEST_USER: User = {
+  id: 'guest',
+  name: 'Guest',
+  email: '',
+  phone: '',
+  role: 'farmer',
+  country: 'Zimbabwe',
+  city: 'Zimbabwe',
+  avatar: '/images/zimbabwe/farm-landscape.svg',
+};
+
+type SupabaseProfile = {
+  id: string;
+  role: string | null;
+  first_name: string | null;
+  last_name: string | null;
+  onboarding_completed: boolean | null;
+  is_active: boolean | null;
+};
+
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   // All Users directory with account statuses
   const [allUsers, setAllUsers] = useState<User[]>(() => {
@@ -182,14 +234,19 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   });
 
   // Current user state
-  const [currentUser, setCurrentUser] = useState<User>(() => {
-    const saved = localStorage.getItem('farmvest_user');
-    return saved ? JSON.parse(saved) : DEMO_USERS[0]; // Default: Tendai Moyo (Farmer)
-  });
-
+  const [currentUser, setCurrentUser] = useState<User>(GUEST_USER);
   const [currentRole, setCurrentRole] = useState<UserRole>(currentUser.role);
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [isAuthInitializing, setIsAuthInitializing] = useState(true);
+  const [isPasswordRecovery, setIsPasswordRecovery] = useState(false);
+  const profileSyncs = useRef(new Map<string, Promise<SupabaseProfile>>());
   const [activeTab, setActiveTab] = useState<string>('home');
   const [adminActiveSection, setAdminActiveSection] = useState<string>('dashboard');
+  const [farmerProfile, setFarmerProfile] = useState<FarmerProfile | null>(null);
+  const [onboardingStatus, setOnboardingStatus] = useState<Record<string, boolean>>(() => {
+    const saved = localStorage.getItem('farmvest_onboarding_status');
+    return saved ? JSON.parse(saved) : Object.fromEntries(DEMO_USERS.map((user) => [user.id, true]));
+  });
   
   const [opportunities, setOpportunities] = useState<InvestmentOpportunity[]>(() => {
     const saved = localStorage.getItem('farmvest_opportunities');
@@ -211,7 +268,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const [currentMatchModal, setCurrentMatchModal] = useState<Match | null>(null);
   const [selectedOpportunity, setSelectedOpportunity] = useState<InvestmentOpportunity | null>(null);
+  const [selectedGroupProject, setSelectedGroupProject] = useState<GroupProject | null>(null);
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
+  const [groupProjects, setGroupProjects] = useState<GroupProject[]>(() => {
+    const saved = localStorage.getItem('farmvest_group_projects');
+    return saved ? JSON.parse(saved) : DEMO_GROUP_PROJECTS;
+  });
+  const [groupProjectCommitments, setGroupProjectCommitments] = useState<GroupProjectCommitment[]>(() => {
+    const saved = localStorage.getItem('farmvest_group_project_commitments');
+    return saved ? JSON.parse(saved) : DEMO_GROUP_PROJECT_COMMITMENTS;
+  });
   const [isProductUploadOpen, setIsProductUploadOpen] = useState(false);
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
   const [isReportModalOpen, setIsReportModalOpen] = useState(false);
@@ -315,14 +381,249 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setTimeout(() => setToast(null), 3500);
   };
 
-  // Sync to localStorage
+  const createSupabaseProfile = async (sessionUser: import('@supabase/supabase-js').User): Promise<void> => {
+    const requestedRole = sessionUser.user_metadata?.role;
+    const role: UserRole = requestedRole === 'investor'
+      ? 'investor'
+      : requestedRole === 'farmer'
+        ? 'farmer'
+        : currentRole === 'investor' || currentRole === 'farmer'
+          ? currentRole
+          : 'farmer';
+    const metadataFirstName = String(sessionUser.user_metadata?.first_name || '').trim();
+    const metadataLastName = String(sessionUser.user_metadata?.last_name || '').trim();
+    const metadataFullName = String(sessionUser.user_metadata?.full_name || '').trim();
+    const emailLocalPart = (sessionUser.email || '').split('@')[0].replace(/[._-]+/g, ' ').trim();
+    const fullNameParts = metadataFullName.split(/\s+/).filter(Boolean);
+    const firstName = (metadataFirstName || fullNameParts[0] || emailLocalPart || 'Farnivo').trim();
+    const lastName = (
+      metadataLastName ||
+      fullNameParts.slice(1).join(' ') ||
+      (role === 'investor' ? 'Investor' : 'Farmer')
+    ).trim();
+    const { error } = await supabase.from('profiles').upsert({
+      id: sessionUser.id,
+      role,
+      first_name: firstName,
+      last_name: lastName,
+      onboarding_completed: false,
+      is_active: true,
+    }, { onConflict: 'id' });
+    if (error) {
+      console.error('Supabase profile creation failed:', {
+        userId: sessionUser.id,
+        code: error.code,
+        message: error.message,
+        details: error.details,
+        hint: error.hint,
+      });
+      throw error;
+    }
+  };
+
+  const getSupabaseProfile = async (sessionUser: import('@supabase/supabase-js').User): Promise<SupabaseProfile | null> => {
+    const { data, error } = await supabase
+      .from('profiles')
+      .select('id, role, first_name, last_name, onboarding_completed, is_active')
+      .eq('id', sessionUser.id)
+      .maybeSingle();
+    if (error) {
+      console.error('Supabase profile lookup failed:', {
+        userId: sessionUser.id,
+        code: error.code,
+        message: error.message,
+        details: error.details,
+        hint: error.hint,
+      });
+      throw error;
+    }
+    return data as SupabaseProfile | null;
+  };
+
+  const ensureSupabaseProfile = (sessionUser: import('@supabase/supabase-js').User): Promise<SupabaseProfile> => {
+    const existingSync = profileSyncs.current.get(sessionUser.id);
+    if (existingSync) return existingSync;
+
+    const sync = (async () => {
+      let profile = await getSupabaseProfile(sessionUser);
+      if (!profile) {
+        await createSupabaseProfile(sessionUser);
+        profile = await getSupabaseProfile(sessionUser);
+      }
+      if (!profile) {
+        const error = new Error(`Supabase profile was not available after creation for user ${sessionUser.id}.`);
+        console.error(error.message);
+        throw error;
+      }
+      return profile;
+    })();
+
+    profileSyncs.current.set(sessionUser.id, sync);
+    void sync.then(() => {
+      if (profileSyncs.current.get(sessionUser.id) === sync) {
+        profileSyncs.current.delete(sessionUser.id);
+      }
+    }, () => {
+      if (profileSyncs.current.get(sessionUser.id) === sync) {
+        profileSyncs.current.delete(sessionUser.id);
+      }
+    });
+    return sync;
+  };
+
+  const loadSupabaseUser = async (sessionUser: import('@supabase/supabase-js').User, isNewUser = false) => {
+    const profile = await ensureSupabaseProfile(sessionUser);
+
+    const role: UserRole = profile.role === 'admin' || profile.role === 'investor' || profile.role === 'buyer'
+      ? profile.role
+      : 'farmer';
+    const name = [profile.first_name, profile.last_name].filter(Boolean).join(' ') || sessionUser.user_metadata?.name || sessionUser.email || 'Farnivo user';
+    const user: User = {
+      id: sessionUser.id,
+      name,
+      email: sessionUser.email || '',
+      phone: '',
+      role,
+      country: 'Zimbabwe',
+      city: 'Zimbabwe',
+      avatar: `https://ui-avatars.com/api/?name=${encodeURIComponent(name)}&background=1B4332&color=fff&bold=true`,
+      bio: role === 'farmer' ? 'Zimbabwean farmer on Farnivo.' : 'Investor supporting Zimbabwean agriculture.',
+      verified: false,
+      verificationStatus: 'pending',
+      status: profile.is_active === false ? 'suspended' : 'active',
+      accountStatus: profile.is_active === false ? 'suspended' : 'active',
+      createdAt: sessionUser.created_at,
+    };
+    setOnboardingStatus((previous) => ({ ...previous, [user.id]: Boolean(profile.onboarding_completed) }));
+    completeAuthentication(user, isNewUser || !profile.onboarding_completed);
+  };
+
+  const completeSupabaseRegistration = async (sessionUser: import('@supabase/supabase-js').User) => {
+    await loadSupabaseUser(sessionUser, true);
+  };
+
+  const completeSupabaseLogin = async (sessionUser: import('@supabase/supabase-js').User) => {
+    await loadSupabaseUser(sessionUser);
+  };
+
+  // Restore the Supabase-managed session; credentials and tokens are never handled by the app.
   useEffect(() => {
-    localStorage.setItem('farmvest_user', JSON.stringify(currentUser));
-  }, [currentUser]);
+    let active = true;
+    const syncSession = async (session: import('@supabase/supabase-js').Session | null) => {
+      if (!active) return;
+      if (!session) {
+        setCurrentUser(GUEST_USER);
+        setCurrentRole('farmer');
+        setIsAuthenticated(false);
+        setFarmerProfile(null);
+        return;
+      }
+      await loadSupabaseUser(session.user);
+    };
+    const { data: listener } = supabase.auth.onAuthStateChange((event, session) => {
+      // INITIAL_SESSION also covers the session Supabase creates after an
+      // email-confirmation redirect, before the app has rendered its routes.
+      if (event === 'PASSWORD_RECOVERY') {
+        setIsPasswordRecovery(true);
+        setIsAuthModalOpen(true);
+      }
+      if (event === 'SIGNED_OUT' || event === 'INITIAL_SESSION' || session) {
+        setTimeout(() => {
+          void syncSession(session).catch((error) => console.warn('Unable to synchronize Supabase session:', error));
+        }, 0);
+      }
+    });
+    const restoreSession = async () => {
+      const { data, error } = await supabase.auth.getSession();
+      if (error) throw error;
+      await syncSession(data.session);
+    };
+    void restoreSession().catch((error) => console.warn('Unable to restore Supabase session:', error))
+      .finally(() => { if (active) setIsAuthInitializing(false); });
+    return () => { active = false; listener.subscription.unsubscribe(); };
+  }, []);
+
+  useEffect(() => {
+    if (!isAuthenticated || !currentUser.id || currentUser.id === 'guest') return;
+
+    const syncGroupProjects = async () => {
+      try {
+        const response = await fetch('/api/group-projects', { credentials: 'include' });
+        if (!response.ok) return;
+        const payload = await response.json();
+        if (Array.isArray(payload.projects)) {
+          setGroupProjects(payload.projects);
+        }
+        if (Array.isArray(payload.commitments)) {
+          setGroupProjectCommitments(payload.commitments);
+        }
+      } catch (error) {
+        console.warn('Unable to sync group projects from server:', error);
+      }
+    };
+
+    void syncGroupProjects();
+  }, [isAuthenticated, currentUser.id]);
+
+  const isOnboardingComplete = (userId = currentUser.id) =>
+    Boolean(onboardingStatus[userId]);
+
+  const completeAuthentication = (user: User, isNewUser = false) => {
+    const status = isNewUser ? false : Boolean(onboardingStatus[user.id]);
+    setFarmerProfile(null);
+    setCurrentUser(user);
+    setCurrentRole(user.role);
+    setIsAuthenticated(true);
+    setAllUsers(prev => prev.some(existing => existing.id === user.id) ? prev : [...prev, user]);
+    setActiveTab(status ? (user.role === 'farmer' ? 'farmer-dashboard' : 'investor-dashboard') : `onboarding-${user.role}`);
+  };
+
+  const completeOnboarding = () => {
+    setOnboardingStatus(prev => ({ ...prev, [currentUser.id]: true }));
+  };
+
+  const logout = async () => {
+    try {
+      const { error } = await supabase.auth.signOut();
+      if (error) throw error;
+    } finally {
+      // These records are account-sensitive and must not survive a shared-device logout.
+      [
+        'farmvest_messages',
+        'farmvest_pledges',
+        'farmvest_inquiries',
+        'farmvest_group_project_commitments',
+        'farmvest_verifications',
+        'farmvest_reports',
+        'farmvest_audit_logs',
+      ].forEach((key) => localStorage.removeItem(key));
+      setMessages({});
+      setPledges([]);
+      setInquiries([]);
+      setGroupProjectCommitments([]);
+      setVerificationRequests([]);
+      setReports([]);
+      setAuditLogs([]);
+      setCurrentUser(GUEST_USER);
+      setCurrentRole('farmer');
+      setIsAuthenticated(false);
+      setFarmerProfile(null);
+      setActiveTab('home');
+      showToast('You have been signed out securely.', 'info');
+    }
+  };
 
   useEffect(() => {
     localStorage.setItem('farmvest_opportunities', JSON.stringify(opportunities));
   }, [opportunities]);
+
+  useEffect(() => {
+    localStorage.setItem('farmvest_group_projects', JSON.stringify(groupProjects));
+  }, [groupProjects]);
+
+  useEffect(() => {
+    localStorage.setItem('farmvest_group_project_commitments', JSON.stringify(groupProjectCommitments));
+  }, [groupProjectCommitments]);
 
   useEffect(() => {
     localStorage.setItem('farmvest_investor_cards', JSON.stringify(investorCards));
@@ -361,6 +662,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }, [allUsers]);
 
   useEffect(() => {
+    localStorage.setItem('farmvest_onboarding_status', JSON.stringify(onboardingStatus));
+  }, [onboardingStatus]);
+
+  useEffect(() => {
     localStorage.setItem('farmvest_audit_logs', JSON.stringify(auditLogs));
   }, [auditLogs]);
 
@@ -396,19 +701,91 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setAuditLogs(prev => [newLog, ...prev]);
   };
 
+  const createGroupProject = async (payload: Omit<GroupProject, 'id' | 'amountCommitted' | 'numberOfInvestors' | 'createdDate' | 'status' | 'verificationStatus' | 'farmerName' | 'publicFarmerName' | 'publicFarmName' | 'verificationBadge'> & { projectPhotos?: string[]; farmId: string; projectName: string; description: string; cropType: string; location: string; farmSize: number; fundingTarget: number; minimumContribution: number; maximumContribution?: number; projectDuration: number; expectedProduction: string; expectedRevenue: number; projectedInvestorReturn: number; images?: string[];}) => {
+    if (!isAuthenticated) return { success: false, error: 'Sign in as a farmer to create a group project.' };
+    if (currentUser.role !== 'farmer') return { success: false, error: 'Only farmers can create group projects.' };
+
+    try {
+      const response = await fetch('/api/group-projects', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) return { success: false, error: data?.error || 'Unable to create group project.' };
+      if (data.project) {
+        setGroupProjects(prev => [data.project, ...prev]);
+        showToast('Group project submitted for verification.', 'success');
+      }
+      return { success: true, project: data.project };
+    } catch (error) {
+      return { success: false, error: 'Unable to create group project.' };
+    }
+  };
+
+  const commitToGroupProject = async (projectId: string, amount: number) => {
+    if (!isAuthenticated) return { success: false, error: 'Sign in to make an investment commitment.' };
+    if (currentUser.role !== 'investor') return { success: false, error: 'Only investors can make investment commitments.' };
+    if (!Number.isFinite(amount) || amount <= 0) return { success: false, error: 'Contribution amount must be positive.' };
+
+    try {
+      const response = await fetch(`/api/group-projects/${projectId}/commit`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ amount }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) return { success: false, error: data?.error || 'Unable to submit commitment.' };
+      if (data.project) {
+        setGroupProjects(prev => prev.map(project => project.id === data.project.id ? data.project : project));
+      }
+      if (data.commitment) {
+        setGroupProjectCommitments(prev => [data.commitment, ...prev]);
+      }
+      showToast(`Investment commitment of $${amount.toLocaleString()} saved successfully.`, 'success');
+      return { success: true, commitment: data.commitment, project: data.project };
+    } catch (error) {
+      return { success: false, error: 'Unable to submit investment commitment.' };
+    }
+  };
+
+  const reviewGroupProject = async (projectId: string, status: 'approved' | 'rejected', reason?: string) => {
+    if (!isAuthenticated) return { success: false, error: 'Sign in to review group projects.' };
+    if (currentUser.role !== 'admin') return { success: false, error: 'Only admins can review group projects.' };
+
+    try {
+      const response = await fetch(`/api/group-projects/${projectId}/review`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status, reason }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) return { success: false, error: data?.error || 'Unable to review project.' };
+      if (data.project) {
+        setGroupProjects(prev => prev.map(project => project.id === data.project.id ? data.project : project));
+      }
+      showToast(`Project ${status === 'approved' ? 'approved' : 'rejected'} successfully.`, 'success');
+      return { success: true, project: data.project };
+    } catch (error) {
+      return { success: false, error: 'Unable to review this group project.' };
+    }
+  };
+
   // Switch role helper
   const switchUserRole = (role: UserRole) => {
-    setCurrentRole(role);
-    // Find matching user from allUsers or DEMO_USERS
-    const targetUser = allUsers.find(u => u.role === role) || DEMO_USERS.find(u => u.role === role) || DEMO_USERS[0];
-    setCurrentUser({
-      ...targetUser,
-      role: role,
-    });
-    if (role === 'admin') {
-      setActiveTab('admin');
+    if (!isAuthenticated) {
+      setIsAuthModalOpen(true);
+      showToast('Please sign in to access a role-specific workspace.', 'info');
+      return;
     }
-    showToast(`Switched view to ${role.toUpperCase()} mode (${targetUser.name})`, 'info');
+    if (role !== currentUser.role) {
+      showToast(`This session is authorised for the ${currentUser.role} workspace only. Sign out to use a different account.`, 'warning');
+      return;
+    }
+    setCurrentRole(currentUser.role);
   };
 
   // User Management
@@ -619,6 +996,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     };
     setProducts(prev => [newProduct, ...prev]);
     showToast(`Published "${newProduct.name}" to Farm Marketplace!`, 'success');
+  };
+
+  const deleteProduct = (productId: string) => {
+    const product = products.find((item) => item.id === productId);
+    if (!product || product.farmerId !== currentUser.id) return;
+    setProducts((prev) => prev.filter((item) => item.id !== productId));
+    showToast(`Removed "${product.name}" from the marketplace.`, 'info');
   };
 
   // Create Product Inquiry
@@ -1019,6 +1403,94 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     showToast('Verification documents submitted. Approval takes 24–48 hours.', 'info');
   };
 
+  // Save Farmer Profile to Server
+  const saveFarmerProfile = async (profileData: Omit<FarmerProfile, 'userId'>): Promise<{ success: boolean; error?: string }> => {
+    if (!isAuthenticated || currentRole !== 'farmer') {
+      showToast('Only signed-in farmers can save farm details.', 'error');
+      return { success: false, error: 'Not authenticated as farmer' };
+    }
+
+    try {
+      const response = await fetch('/api/farmer/profile', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(profileData),
+      });
+
+      const data = await response.json().catch(() => ({}));
+
+      if (!response.ok) {
+        const errorMsg = data.error || 'Failed to save farm details';
+        showToast(errorMsg, 'error');
+        return { success: false, error: errorMsg };
+      }
+
+      setFarmerProfile(data.profile);
+      showToast('Farm details saved successfully!', 'success');
+      return { success: true };
+    } catch (err) {
+      const errorMsg = err instanceof Error ? err.message : 'Network error saving farm details';
+      showToast(errorMsg, 'error');
+      return { success: false, error: errorMsg };
+    }
+  };
+
+  // Upload Farmer Document to Server
+  const uploadFarmerDocument = async (file: File, documentType: string): Promise<{ success: boolean; error?: string }> => {
+    if (!isAuthenticated || currentRole !== 'farmer') {
+      showToast('Only signed-in farmers can upload documents.', 'error');
+      return { success: false, error: 'Not authenticated as farmer' };
+    }
+
+    if (!farmerProfile) {
+      showToast('Save farm details before uploading documents.', 'warning');
+      return { success: false, error: 'Farm profile not saved' };
+    }
+
+    try {
+      const formData = new FormData();
+      formData.append('document', file);
+      formData.append('documentType', documentType);
+
+      const response = await fetch('/api/farmer/document', {
+        method: 'POST',
+        credentials: 'include',
+        body: formData,
+      });
+
+      const data = await response.json().catch(() => ({}));
+
+      if (!response.ok) {
+        const errorMsg = data.error || 'Failed to upload document';
+        showToast(errorMsg, 'error');
+        return { success: false, error: errorMsg };
+      }
+
+      setFarmerProfile(data.profile);
+      showToast(`${file.name} uploaded successfully!`, 'success');
+      return { success: true };
+    } catch (err) {
+      const errorMsg = err instanceof Error ? err.message : 'Network error uploading document';
+      showToast(errorMsg, 'error');
+      return { success: false, error: errorMsg };
+    }
+  };
+
+  // Fetch Farmer Profile on Auth
+  useEffect(() => {
+    if (isAuthenticated && currentRole === 'farmer') {
+      fetch('/api/farmer/profile', { credentials: 'include' })
+        .then(res => res.ok ? res.json() : null)
+        .then(data => {
+          if (data?.profile) {
+            setFarmerProfile(data.profile);
+          }
+        })
+        .catch(() => undefined);
+    }
+  }, [isAuthenticated, currentRole]);
+
   // Farm AI Chat via Server Gemini Endpoint
   const sendAiMessage = async (message: string, imageBase64?: string) => {
     if (!message && !imageBase64) return;
@@ -1098,6 +1570,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         currentRole,
         setCurrentUser,
         switchUserRole,
+        isAuthenticated,
+        isAuthInitializing,
+        isPasswordRecovery,
+        setIsPasswordRecovery,
+        completeAuthentication,
+        completeSupabaseLogin,
+        completeSupabaseRegistration,
+        completeOnboarding,
+        isOnboardingComplete,
+        logout,
         activeTab,
         setActiveTab,
         opportunities,
@@ -1117,6 +1599,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         setCurrentMatchModal,
         selectedOpportunity,
         setSelectedOpportunity,
+        selectedGroupProject,
+        setSelectedGroupProject,
         selectedProduct,
         setSelectedProduct,
         isProductUploadOpen,
@@ -1131,8 +1615,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         setIsPledgeModalOpen,
         products,
         addProduct,
+        deleteProduct,
         inquiries,
         createInquiry,
+        groupProjects,
+        setGroupProjects,
+        groupProjectCommitments,
+        createGroupProject,
+        commitToGroupProject,
+        reviewGroupProject,
         pledges,
         createPledge,
         messages,
@@ -1152,6 +1643,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         handleReportAction,
         submitVerificationDoc,
         submitReport,
+        farmerProfile,
+        saveFarmerProfile,
+        uploadFarmerDocument,
         moderateOpportunity,
         moderateProduct,
         auditLogs,

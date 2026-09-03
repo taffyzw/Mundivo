@@ -1,0 +1,13 @@
+<svg width="900" height="900" viewBox="0 0 900 900" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <rect width="900" height="900" fill="#F1F7F0"/>
+  <rect y="610" width="900" height="290" fill="#D9E7BC"/>
+  <circle cx="450" cy="300" r="136" fill="#E6C1A1"/>
+  <path d="M330 250C330 188 376 150 450 150C525 150 570 190 570 250V305H330V250Z" fill="#23453A"/>
+  <path d="M378 450C381 393 410 355 450 355C490 355 519 392 522 450L530 590H370L378 450Z" fill="#2A475D"/>
+  <path d="M330 620H570L610 780H290L330 620Z" fill="#E0A26A"/>
+  <path d="M415 250L450 225L485 250V320H415V250Z" fill="#F0D1A5"/>
+  <circle cx="422" cy="311" r="11" fill="#201B18"/>
+  <circle cx="478" cy="311" r="11" fill="#201B18"/>
+  <path d="M421 355C442 373 458 375 479 355" stroke="#A26544" stroke-width="8" stroke-linecap="round"/>
+  <text x="450" y="840" text-anchor="middle" fill="#1B4332" font-family="Arial, sans-serif" font-size="38" font-weight="700">Zimbabwe Investor</text>
+</svg>

@@ -124,6 +124,52 @@ export interface InvestmentOpportunity {
   featured?: boolean;
 }
 
+export type GroupProjectStatus = 'DRAFT' | 'PENDING_REVIEW' | 'OPEN' | 'FULLY_FUNDED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED';
+export type GroupProjectVerificationStatus = 'pending' | 'approved' | 'rejected' | 'draft';
+export type GroupProjectCommitmentStatus = 'COMMITTED' | 'CANCELLED' | 'COMPLETED';
+
+export interface GroupProject {
+  id: string;
+  farmId: string;
+  farmerId: string;
+  farmerName: string;
+  farmName: string;
+  projectName: string;
+  description: string;
+  cropType: string;
+  location: string;
+  farmSize: number;
+  fundingTarget: number;
+  minimumContribution: number;
+  maximumContribution?: number;
+  projectDuration: number;
+  expectedProduction: string;
+  expectedRevenue: number;
+  projectedInvestorReturn: number;
+  status: GroupProjectStatus;
+  amountCommitted: number;
+  numberOfInvestors: number;
+  createdDate: string;
+  verificationStatus: GroupProjectVerificationStatus;
+  rejectionReason?: string;
+  images: string[];
+  publicFarmerName?: string;
+  publicFarmName?: string;
+  verificationBadge?: string;
+  projectPhotos?: string[];
+}
+
+export interface GroupProjectCommitment {
+  id: string;
+  projectId: string;
+  investorId: string;
+  investorName: string;
+  amount: number;
+  commitmentDate: string;
+  status: GroupProjectCommitmentStatus;
+  projectName?: string;
+}
+
 export interface InvestorCard {
   id: string;
   userId: string;

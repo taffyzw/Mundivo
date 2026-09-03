@@ -14,7 +14,7 @@ import {
 import { useApp } from '../../context/AppContext';
 
 export const LandingPage: React.FC = () => {
-  const { setActiveTab, currentRole, currentUser } = useApp();
+  const { setActiveTab, currentRole, currentUser, isAuthenticated, setIsAuthModalOpen } = useApp();
 
   const isFarmer = currentRole === 'farmer';
   const isInvestor = currentRole === 'investor';
@@ -35,22 +35,23 @@ export const LandingPage: React.FC = () => {
             Farnivo
           </h1>
           <p className="text-base sm:text-lg text-stone-700 font-medium max-w-xl mx-auto leading-relaxed">
-            {isFarmer && (
+            {!isAuthenticated && <>Zimbabwe’s trusted digital meeting place for farmers building resilient businesses and investors backing transparent agricultural growth.</>}
+            {isAuthenticated && isFarmer && (
               <>
                 Welcome, <span className="font-bold text-[#1B4332]">{currentUser.name}</span>. Connect with verified investors, get real-time crop advice, and list your harvest.
               </>
             )}
-            {isInvestor && (
+            {isAuthenticated && isInvestor && (
               <>
                 Welcome, <span className="font-bold text-[#1B4332]">{currentUser.name}</span>. Discover verified Zimbabwean farms, evaluate opportunities with AI, and trade produce.
               </>
             )}
-            {isBuyer && (
+            {isAuthenticated && isBuyer && (
               <>
                 Welcome, <span className="font-bold text-[#1B4332]">{currentUser.name}</span>. Source bulk grain, horticulture, and livestock directly from verified producers.
               </>
             )}
-            {isAdmin && (
+            {isAuthenticated && isAdmin && (
               <>
                 Welcome to the Management Portal. Switch roles to test user flows or open the Compliance & Operations Console.
               </>
@@ -58,7 +59,18 @@ export const LandingPage: React.FC = () => {
           </p>
         </div>
 
+        {!isAuthenticated && <div className="flex flex-wrap justify-center gap-3 pt-2"><button onClick={() => setIsAuthModalOpen(true)} className="rounded-xl bg-[#1B4332] px-5 py-3 text-sm font-black text-white shadow-lg hover:bg-[#143526]">Join as a farmer or investor</button><button onClick={() => setIsAuthModalOpen(true)} className="rounded-xl border border-[#1B4332] px-5 py-3 text-sm font-black text-[#1B4332] hover:bg-[#F1F3EC]">Sign in securely</button></div>}
+
+        <div className="overflow-hidden rounded-[28px] border border-[#D7D7CD] bg-white shadow-sm">
+          <img
+            src="/images/zimbabwe/farm-landscape.svg"
+            alt="Zimbabwean maize field and farming community"
+            className="h-56 w-full object-cover sm:h-72"
+          />
+        </div>
+
         {/* Role Badge Indicator */}
+        {isAuthenticated &&
         <div className="flex items-center justify-center gap-2 pt-1">
           <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-white border border-stone-200 text-stone-600 shadow-2xs">
             <span className="w-2 h-2 rounded-full bg-[#81B29A]" />
@@ -87,6 +99,7 @@ export const LandingPage: React.FC = () => {
             </button>
           )}
         </div>
+        }
       </section>
 
       {/* 2. Three Main Actions */}

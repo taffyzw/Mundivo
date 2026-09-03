@@ -1,0 +1,43 @@
+<svg width="1600" height="900" viewBox="0 0 1600 900" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <rect width="1600" height="900" fill="#F5F1E8"/>
+  <rect y="640" width="1600" height="260" fill="#C9D9A5"/>
+  <path d="M0 610C180 580 250 540 420 560C615 581 760 617 920 592C1090 565 1262 500 1600 560V900H0V610Z" fill="#96B778"/>
+  <path d="M0 510C170 470 295 455 450 480C640 510 780 580 960 548C1130 518 1295 450 1600 470V690H0V510Z" fill="#B3C98B"/>
+  <g opacity="0.46">
+    <path d="M125 660C345 580 475 600 610 660" stroke="#6A8F3C" stroke-width="18" stroke-linecap="round"/>
+    <path d="M650 670C865 590 985 602 1185 670" stroke="#6A8F3C" stroke-width="18" stroke-linecap="round"/>
+    <path d="M440 720C564 655 700 660 800 720" stroke="#6A8F3C" stroke-width="18" stroke-linecap="round"/>
+  </g>
+  <g opacity="0.8">
+    <path d="M210 460L250 520H170L210 460Z" fill="#B67A2D"/>
+    <path d="M320 440L365 520H275L320 440Z" fill="#C58B3A"/>
+    <path d="M430 470L470 535H390L430 470Z" fill="#B67A2D"/>
+    <path d="M560 445L605 530H515L560 445Z" fill="#C58B3A"/>
+    <path d="M700 462L742 535H658L700 462Z" fill="#B67A2D"/>
+    <path d="M870 455L910 530H830L870 455Z" fill="#C58B3A"/>
+    <path d="M1020 470L1060 530H980L1020 470Z" fill="#B67A2D"/>
+    <path d="M1170 450L1215 520H1125L1170 450Z" fill="#C58B3A"/>
+    <path d="M1310 468L1350 530H1270L1310 468Z" fill="#B67A2D"/>
+  </g>
+  <g>
+    <path d="M1200 210C1200 180 1224 156 1253 156H1328C1357 156 1381 180 1381 210V330H1200V210Z" fill="#D8B378"/>
+    <path d="M1245 150L1277 104H1350L1383 150H1245Z" fill="#5B4E3A"/>
+    <path d="M1252 182L1332 182" stroke="#5B4E3A" stroke-width="10" stroke-linecap="round"/>
+    <path d="M1279 182V330" stroke="#5B4E3A" stroke-width="10" stroke-linecap="round"/>
+    <path d="M1303 182V330" stroke="#5B4E3A" stroke-width="10" stroke-linecap="round"/>
+  </g>
+  <g opacity="0.92">
+    <circle cx="220" cy="455" r="28" fill="#D8A273"/>
+    <path d="M185 515C194 482 210 466 220 466C229 466 246 478 255 515V563H185V515Z" fill="#1E3A32"/>
+    <path d="M200 485L220 470L240 485" stroke="#D8A273" stroke-width="8" stroke-linecap="round"/>
+    <path d="M150 605H295C311 605 325 618 325 634V665H120V634C120 618 134 605 150 605Z" fill="#9F5A36"/>
+  </g>
+  <g opacity="0.92">
+    <circle cx="1250" cy="453" r="29" fill="#D28C63"/>
+    <path d="M1215 514C1224 480 1244 462 1250 462C1256 462 1276 481 1285 514V560H1215V514Z" fill="#233F2E"/>
+    <path d="M1235 485L1250 470L1265 485" stroke="#D28C63" stroke-width="8" stroke-linecap="round"/>
+    <path d="M1187 605H1310C1328 605 1342 619 1342 637V665H1155V637C1155 619 1169 605 1187 605Z" fill="#A15E33"/>
+  </g>
+  <text x="800" y="120" text-anchor="middle" fill="#1B4332" font-family="Arial, sans-serif" font-size="62" font-weight="700">Zimbabwe Maize Country</text>
+  <text x="800" y="165" text-anchor="middle" fill="#456B59" font-family="Arial, sans-serif" font-size="28" font-weight="600">Farnivo Group Projects</text>
+</svg>

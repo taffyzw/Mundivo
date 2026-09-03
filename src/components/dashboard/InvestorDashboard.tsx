@@ -39,8 +39,11 @@ export const InvestorDashboard: React.FC = () => {
     pledges,
     matches,
     opportunities,
+    groupProjects,
     setActiveTab,
     setSelectedOpportunity,
+    setSelectedGroupProject,
+    isOnboardingComplete,
   } = useApp();
 
   const totalPledged = pledges.reduce((acc, p) => acc + p.amount, 0);
@@ -83,6 +86,11 @@ export const InvestorDashboard: React.FC = () => {
       </div>
 
       {/* 4 Stat Metrics Grid */}
+      {!isOnboardingComplete() && (
+        <button onClick={() => setActiveTab('onboarding-investor')} className="w-full p-4 rounded-2xl bg-amber-50 border border-amber-200 text-left text-sm font-bold text-amber-900">
+          Complete your investor profile to improve your farm matches →
+        </button>
+      )}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-5">
         <div className="p-5 sm:p-6 rounded-[28px] bg-white border border-gray-200 shadow-md space-y-1">
           <span className="text-[11px] font-black uppercase tracking-wider text-stone-400">
@@ -126,6 +134,32 @@ export const InvestorDashboard: React.FC = () => {
           <p className="text-[11px] text-stone-500 font-medium">KYC Status: Verified Active</p>
         </div>
       </div>
+
+      <section className="p-5 sm:p-6 rounded-[32px] bg-white border border-gray-200 shadow-md space-y-4">
+        <div className="flex items-center justify-between gap-3">
+          <h3 className="text-base font-black text-[#1B4332]">My Group Projects</h3>
+          <button onClick={() => setActiveTab('group-projects')} className="text-xs font-black text-[#1B4332]">View all</button>
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {groupProjects.filter((project) => project.status === 'OPEN').slice(0, 2).map((project) => (
+            <div key={project.id} className="rounded-[24px] border border-stone-200 bg-stone-50 p-4">
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <p className="text-[10px] uppercase tracking-[0.18em] text-[#1B4332]">{project.cropType}</p>
+                  <h4 className="mt-1 font-black text-[#2D312E]">{project.projectName}</h4>
+                </div>
+                <span className="rounded-full bg-[#E9EDC9] px-2 py-1 text-[10px] font-black uppercase tracking-[0.15em] text-[#1B4332]">Verified</span>
+              </div>
+              <div className="mt-3 text-xs text-stone-600 space-y-1">
+                <p>Target: ${project.fundingTarget.toLocaleString()}</p>
+                <p>Committed: ${project.amountCommitted.toLocaleString()}</p>
+                <p>Minimum: ${project.minimumContribution.toLocaleString()}</p>
+              </div>
+              <button onClick={() => setSelectedGroupProject(project)} className="mt-4 w-full rounded-xl bg-[#1B4332] px-3 py-2 text-xs font-black text-white">VIEW PROJECT</button>
+            </div>
+          ))}
+        </div>
+      </section>
 
       {/* Chart: Capital Growth & Projected Maturity Curve */}
       <div className="p-5 sm:p-6 rounded-[32px] bg-white border border-gray-200 shadow-md space-y-4">

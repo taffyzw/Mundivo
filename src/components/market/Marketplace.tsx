@@ -15,7 +15,6 @@ import { useApp } from '../../context/AppContext';
 import { Product, ProductCategory } from '../../types';
 import { VerificationBadge } from '../common/VerificationBadge';
 import { ProductDetailModal } from './ProductDetailModal';
-import { ProductUploadModal } from './ProductUploadModal';
 
 const CATEGORIES: (ProductCategory | 'All')[] = [
   'All',
@@ -34,6 +33,7 @@ export const Marketplace: React.FC = () => {
     selectedProduct,
     setSelectedProduct,
     currentUser,
+    showToast,
   } = useApp();
 
   const [selectedCategory, setSelectedCategory] = useState<ProductCategory | 'All'>('All');
@@ -83,11 +83,17 @@ export const Marketplace: React.FC = () => {
         <div className="flex items-center gap-2.5">
           <button
             id="list-produce-btn"
-            onClick={() => setIsProductUploadOpen(true)}
+            onClick={() => {
+              if (currentUser.role !== 'farmer') {
+                showToast('Only farmer accounts can list marketplace products.', 'warning');
+                return;
+              }
+              setIsProductUploadOpen(true);
+            }}
             className="px-5 py-3 rounded-2xl bg-[#1B4332] hover:bg-[#153427] text-white font-black text-xs sm:text-sm shadow-md shadow-[#1B4332]/25 flex items-center gap-2 transition-transform active:scale-95"
           >
             <Plus size={16} />
-            <span>List Farm Produce</span>
+            <span>List New Product</span>
           </button>
         </div>
       </div>
@@ -256,7 +262,6 @@ export const Marketplace: React.FC = () => {
         onClose={() => setSelectedProduct(null)}
       />
 
-      <ProductUploadModal />
     </div>
   );
 };

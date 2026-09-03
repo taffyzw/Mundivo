@@ -12,6 +12,7 @@ import {
   CheckCircle2,
   AlertCircle,
   Sparkles,
+  Trash2,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { VerificationBadge } from '../common/VerificationBadge';
@@ -22,9 +23,12 @@ export const FarmerDashboard: React.FC = () => {
     opportunities,
     products,
     matches,
+    groupProjects,
     setActiveTab,
     setSelectedOpportunity,
     setIsProductUploadOpen,
+    deleteProduct,
+    isOnboardingComplete,
   } = useApp();
 
   // Farmer's own opportunities & products
@@ -69,7 +73,7 @@ export const FarmerDashboard: React.FC = () => {
             className="px-5 py-3 rounded-2xl bg-[#E07A5F] hover:bg-[#C15438] text-white font-black text-xs shadow-md flex items-center gap-2 transition-transform active:scale-95"
           >
             <Plus size={16} />
-            <span>List New Produce</span>
+            <span>List New Products</span>
           </button>
         </div>
       </div>
@@ -123,6 +127,70 @@ export const FarmerDashboard: React.FC = () => {
           <p className="text-[11px] text-stone-500 font-medium">Agritex Inspection: Cleared</p>
         </div>
       </div>
+
+      <section className="rounded-[28px] border border-stone-200 bg-white p-5 sm:p-6 shadow-md">
+        <div className="flex items-center justify-between gap-3">
+          <h3 className="text-lg font-black text-[#1B4332]">My Group Projects</h3>
+          <button onClick={() => setActiveTab('group-projects')} className="text-xs font-black text-[#1B4332]">Create / View</button>
+        </div>
+        <div className="mt-4 grid grid-cols-1 md:grid-cols-2 gap-4">
+          {groupProjects.filter((project) => project.farmerId === currentUser.id).slice(0, 2).map((project) => (
+            <div key={project.id} className="rounded-[24px] border border-stone-200 bg-stone-50 p-4">
+              <div className="flex items-center justify-between gap-2">
+                <h4 className="font-black text-[#2D312E]">{project.projectName}</h4>
+                <span className="rounded-full bg-[#E9EDC9] px-2 py-1 text-[10px] font-black uppercase tracking-[0.15em] text-[#1B4332]">{project.status}</span>
+              </div>
+              <div className="mt-3 space-y-2 text-xs text-stone-600">
+                <p>Target: ${project.fundingTarget.toLocaleString()}</p>
+                <p>Committed: ${project.amountCommitted.toLocaleString()}</p>
+                <p>Investors: {project.numberOfInvestors}</p>
+                <p>Verification: {project.verificationStatus}</p>
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* Active Campaigns Section */}
+      {!isOnboardingComplete() && (
+        <button onClick={() => setActiveTab('onboarding-farmer')} className="w-full p-4 rounded-2xl bg-amber-50 border border-amber-200 text-left text-sm font-bold text-amber-900">
+          Complete your farm setup to unlock your full farmer profile →
+        </button>
+      )}
+      <section className="space-y-3">
+        <div className="flex items-center justify-between">
+          <h3 className="text-lg font-black text-[#1B4332]">My Listed Products</h3>
+          <span className="text-xs font-bold text-stone-500">{myProducts.length} listing{myProducts.length === 1 ? '' : 's'}</span>
+        </div>
+        {myProducts.length > 0 ? (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {myProducts.map((product) => (
+              <div key={product.id} className="flex items-center gap-4 p-4 rounded-[24px] bg-white border border-gray-200 shadow-md">
+                <img src={product.images[0]} alt="" className="w-16 h-16 rounded-2xl object-cover bg-stone-100" />
+                <div className="min-w-0 flex-1">
+                  <h4 className="font-black text-[#2D312E] truncate">{product.name}</h4>
+                  <p className="text-xs text-stone-500">{product.quantityAvailable} {product.unit} · ${product.pricePerUnit}/{product.unit}</p>
+                  <p className="text-[11px] text-stone-400 truncate">{product.location}</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (window.confirm(`Remove "${product.name}" from the marketplace?`)) deleteProduct(product.id);
+                  }}
+                  className="p-2 rounded-xl text-stone-400 hover:text-rose-700 hover:bg-rose-50"
+                  aria-label={`Remove ${product.name}`}
+                >
+                  <Trash2 size={16} />
+                </button>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="p-6 rounded-[24px] bg-white border border-dashed border-stone-300 text-center text-sm text-stone-500">
+            You have not listed any products yet.
+          </div>
+        )}
+      </section>
 
       {/* Active Campaigns Section */}
       <div className="space-y-3">

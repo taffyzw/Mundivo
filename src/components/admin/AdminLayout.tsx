@@ -30,6 +30,7 @@ import { AdminFarmerManagement } from './AdminFarmerManagement';
 import { AdminInvestorManagement } from './AdminInvestorManagement';
 import { AdminFarmVerification } from './AdminFarmVerification';
 import { AdminInvestmentModeration } from './AdminInvestmentModeration';
+import { AdminGroupProjectReview } from './AdminGroupProjectReview';
 import { AdminMarketplaceManagement } from './AdminMarketplaceManagement';
 import { AdminReports } from './AdminReports';
 import { AdminAnalytics } from './AdminAnalytics';
@@ -72,6 +73,7 @@ export const AdminLayout: React.FC = () => {
     { id: 'farms', label: 'Land & Tenure Hub', icon: FileCheck, badge: pendingVerificationsCount > 0 ? pendingVerificationsCount : null },
     { id: 'verification', label: 'Verification Center', icon: Shield, badge: pendingVerificationsCount > 0 ? pendingVerificationsCount : null },
     { id: 'investments', label: 'Opportunity Review', icon: TrendingUp, badge: pendingOppsCount > 0 ? pendingOppsCount : null },
+    { id: 'group-projects-review', label: 'Group Project Review', icon: Shield, badge: null },
     { id: 'marketplace', label: 'Marketplace Produce', icon: ShoppingBag, badge: pendingProdsCount > 0 ? pendingProdsCount : null },
     { id: 'reports', label: 'Disputes & Reports', icon: ShieldAlert, badge: pendingReportsCount > 0 ? pendingReportsCount : null, alert: pendingReportsCount > 0 },
     { id: 'analytics', label: 'Growth Analytics', icon: BarChart3, badge: null },
@@ -96,6 +98,8 @@ export const AdminLayout: React.FC = () => {
         return <AdminFarmVerification />;
       case 'investments':
         return <AdminInvestmentModeration />;
+      case 'group-projects-review':
+        return <AdminGroupProjectReview />;
       case 'marketplace':
         return <AdminMarketplaceManagement />;
       case 'reports':

@@ -1,16 +1,15 @@
-import React, { useState } from 'react';
+import React from 'react';
 import {
   Sprout,
   Heart,
   Bot,
   ShoppingBag,
+  TrendingUp,
   User as UserIcon,
-  ChevronDown,
-  Shield,
-  LayoutDashboard,
+  LogOut,
+  LogIn,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
-import { UserRole } from '../../types';
 
 export const Navbar: React.FC = () => {
   const {
@@ -18,14 +17,16 @@ export const Navbar: React.FC = () => {
     setActiveTab,
     currentUser,
     currentRole,
-    switchUserRole,
+    isAuthenticated,
+    setIsAuthModalOpen,
+    logout,
+    isOnboardingComplete,
   } = useApp();
-
-  const [roleDropdownOpen, setRoleDropdownOpen] = useState(false);
 
   const mainNavItems = [
     { id: 'home', label: 'Home', icon: Sprout },
     { id: 'discover', label: 'Discover', icon: Heart },
+    { id: 'group-projects', label: 'Group Projects', icon: TrendingUp },
     { id: 'farm-ai', label: 'Farm AI', icon: Bot },
     { id: 'market', label: 'Market', icon: ShoppingBag },
   ];
@@ -85,66 +86,25 @@ export const Navbar: React.FC = () => {
               </button>
             );
           })}
-        </nav>
-
-        {/* Right Controls: Role Switcher & Profile */}
-        <div className="flex items-center gap-3">
-          {/* Admin Quick Link (If role is admin) */}
-          {currentRole === 'admin' && (
+          {isAuthenticated && currentUser.role === 'admin' && (
             <button
+              id="nav-link-admin"
               onClick={() => setActiveTab('admin')}
-              className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-900 text-white hover:bg-slate-800 text-xs font-bold transition-colors"
+              className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all ${
+                activeTab === 'admin' ? 'bg-[#F1F3EC] text-[#1B4332]' : 'text-stone-600 hover:text-[#1B4332] hover:bg-[#F8F9F4]'
+              }`}
             >
-              <Shield size={13} className="text-emerald-400" />
-              Admin Console
+              Admin Dashboard
             </button>
           )}
+        </nav>
 
-          {/* Quick Role Switcher Pill */}
-          <div className="relative">
-            <button
-              id="role-picker-btn"
-              onClick={() => setRoleDropdownOpen(!roleDropdownOpen)}
-              className="flex items-center gap-2 bg-[#F1F3EC] px-3 sm:px-3.5 py-1.5 sm:py-2 rounded-full border border-stone-200 hover:bg-[#E7EBDD] text-xs font-bold text-[#1B4332] transition-colors"
-            >
-              <div className="w-2 h-2 bg-[#81B29A] rounded-full animate-pulse" />
-              <span className="capitalize hidden sm:inline">
-                {currentRole === 'farmer' && 'Farmer'}
-                {currentRole === 'investor' && 'Investor'}
-                {currentRole === 'buyer' && 'Buyer'}
-                {currentRole === 'admin' && 'Admin'}
-              </span>
-              <span className="capitalize sm:hidden text-[11px] font-bold">
-                {currentRole}
-              </span>
-              <ChevronDown size={13} className="text-[#1B4332]/60" />
-            </button>
-
-            {roleDropdownOpen && (
-              <div className="absolute right-0 mt-2 w-48 bg-white rounded-2xl shadow-xl border border-stone-200 py-1.5 z-50 animate-in fade-in zoom-in-95 duration-150">
-                <div className="px-3.5 py-1 text-[10px] uppercase font-extrabold text-stone-400 tracking-wider">
-                  Switch Mode
-                </div>
-                {(['farmer', 'investor', 'buyer', 'admin'] as UserRole[]).map((r) => (
-                  <button
-                    key={r}
-                    onClick={() => {
-                      switchUserRole(r);
-                      setRoleDropdownOpen(false);
-                    }}
-                    className={`w-full text-left px-3.5 py-2 text-xs font-bold flex items-center justify-between hover:bg-[#F1F3EC] ${
-                      currentRole === r ? 'text-[#1B4332] bg-[#F1F3EC]/80 font-black' : 'text-stone-700'
-                    }`}
-                  >
-                    <span className="capitalize">{r} Mode</span>
-                    {currentRole === r && <span className="text-[10px] text-[#1B4332] font-black">✓</span>}
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-
-          {/* User Profile Avatar Link */}
+        {/* Right Controls: authenticated role and account */}
+        <div className="flex items-center gap-3">
+          {isAuthenticated ? <>
+          {currentRole === 'farmer' && !isOnboardingComplete() && <button onClick={() => setActiveTab('onboarding-farmer')} className="hidden sm:inline-flex items-center rounded-xl bg-[#E9EDC9] px-3 py-2 text-xs font-black text-[#1B4332]">Complete Farm Profile</button>}
+          {currentRole === 'investor' && !isOnboardingComplete() && <button onClick={() => setActiveTab('onboarding-investor')} className="hidden sm:inline-flex items-center rounded-xl bg-[#E9EDC9] px-3 py-2 text-xs font-black text-[#1B4332]">Complete Investor Profile</button>}
+          <span className="hidden sm:inline-flex items-center gap-2 bg-[#F1F3EC] px-3.5 py-2 rounded-full border border-stone-200 text-xs font-bold text-[#1B4332]"><span className="w-2 h-2 bg-[#81B29A] rounded-full" />{currentRole === 'farmer' ? 'Farmer workspace' : currentRole === 'admin' ? 'Admin workspace' : 'Investor workspace'}</span>
           <button
             id="profile-nav-btn"
             onClick={() => setActiveTab('profile')}
@@ -164,6 +124,8 @@ export const Navbar: React.FC = () => {
               {currentUser.name.split(' ')[0]}
             </span>
           </button>
+          <button onClick={() => void logout()} className="p-2 text-stone-500 hover:text-rose-700" title="Sign out"><LogOut size={18} /></button>
+          </> : <button onClick={() => setIsAuthModalOpen(true)} className="inline-flex items-center gap-2 rounded-xl bg-[#1B4332] px-4 py-2.5 text-xs font-black text-white hover:bg-[#143526]"><LogIn size={16} />Sign in</button>}
         </div>
       </div>
     </header>

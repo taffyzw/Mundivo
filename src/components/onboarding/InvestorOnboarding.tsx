@@ -9,15 +9,31 @@ import {
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 
+const loadInvestorProfile = (userId: string) => {
+  try {
+    const saved = localStorage.getItem(`farmvest_investor_profile_${userId}`);
+    return saved ? JSON.parse(saved) as Partial<{
+      investorType: string;
+      ticketSize: string;
+      targetRoi: string;
+      riskTolerance: string;
+      preferredSectors: string[];
+    }> : null;
+  } catch {
+    return null;
+  }
+};
+
 export const InvestorOnboarding: React.FC = () => {
-  const { setActiveTab, showToast, submitVerificationDoc, currentUser } = useApp();
+  const { setActiveTab, showToast, submitVerificationDoc, currentUser, completeOnboarding } = useApp();
+  const savedProfile = loadInvestorProfile(currentUser.id);
 
   const [step, setStep] = useState(1);
-  const [investorType, setInvestorType] = useState('Angel / Individual');
-  const [ticketSize, setTicketSize] = useState('$5,000 - $25,000');
-  const [targetRoi, setTargetRoi] = useState('15% - 20%');
-  const [riskTolerance, setRiskTolerance] = useState('Moderate (Irrigated Commercial)');
-  const [preferredSectors, setPreferredSectors] = useState<string[]>([
+  const [investorType, setInvestorType] = useState(savedProfile?.investorType || 'Angel / Individual');
+  const [ticketSize, setTicketSize] = useState(savedProfile?.ticketSize || '$5,000 - $25,000');
+  const [targetRoi, setTargetRoi] = useState(savedProfile?.targetRoi || '15% - 20%');
+  const [riskTolerance, setRiskTolerance] = useState(savedProfile?.riskTolerance || 'Moderate (Irrigated Commercial)');
+  const [preferredSectors, setPreferredSectors] = useState<string[]>(savedProfile?.preferredSectors || [
     'Commercial Grains (Maize, Wheat)',
     'Horticulture & Export Fruits',
   ]);
@@ -33,6 +49,10 @@ export const InvestorOnboarding: React.FC = () => {
   const handleComplete = (e: React.FormEvent) => {
     e.preventDefault();
     submitVerificationDoc('KYC / Proof of Funds', 'ACCRED-INV-2024-912', 'investor_accreditation.pdf');
+    localStorage.setItem(`farmvest_investor_profile_${currentUser.id}`, JSON.stringify({
+      investorType, ticketSize, targetRoi, riskTolerance, preferredSectors,
+    }));
+    completeOnboarding();
     showToast('Investor Profile & Criteria Configured!', 'success');
     setActiveTab('discover');
   };
@@ -49,6 +69,9 @@ export const InvestorOnboarding: React.FC = () => {
         <p className="text-xs sm:text-sm text-stone-500 max-w-md mx-auto">
           Tailor your Farnivo discovery algorithm to match high-yielding, verified agricultural projects.
         </p>
+        <button type="button" onClick={() => setActiveTab('investor-dashboard')} className="text-xs font-bold text-stone-500 hover:text-emerald-700">
+          Save and finish later
+        </button>
       </div>
 
       <div className="bg-white rounded-3xl border border-stone-200 shadow-sm p-6 sm:p-8">

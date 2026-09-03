@@ -4,6 +4,7 @@ import {
   Bot,
   ShoppingBag,
   Home,
+  TrendingUp,
   User as UserIcon,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
@@ -14,6 +15,7 @@ export const BottomNav: React.FC = () => {
   const bottomItems = [
     { id: 'home', label: 'Home', icon: Home },
     { id: 'discover', label: 'Discover', icon: Heart },
+    { id: 'group-projects', label: 'Projects', icon: TrendingUp },
     { id: 'farm-ai', label: 'Farm AI', icon: Bot },
     { id: 'market', label: 'Market', icon: ShoppingBag },
     { id: 'profile', label: 'Profile', icon: UserIcon },

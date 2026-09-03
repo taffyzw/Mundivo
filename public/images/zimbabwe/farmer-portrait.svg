@@ -1,0 +1,15 @@
+<svg width="900" height="900" viewBox="0 0 900 900" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <rect width="900" height="900" fill="#F7F0E6"/>
+  <rect y="580" width="900" height="320" fill="#C9D9A5"/>
+  <circle cx="455" cy="310" r="136" fill="#D9A675"/>
+  <path d="M335 255C335 192 385 145 454 145C519 145 570 195 570 255V300H335V255Z" fill="#1F3A34"/>
+  <path d="M385 453C390 398 420 360 454 360C489 360 518 397 523 453L533 585H375L385 453Z" fill="#D5B88A"/>
+  <path d="M345 610H565L603 780H310L345 610Z" fill="#3A6B50"/>
+  <path d="M396 774C430 711 512 707 539 774H396Z" fill="#1F3A34"/>
+  <path d="M429 293C447 312 487 314 510 293" stroke="#8D5F3E" stroke-width="8" stroke-linecap="round"/>
+  <path d="M396 274C422 298 446 305 475 305C507 305 527 292 548 275" stroke="#8D5F3E" stroke-width="8" stroke-linecap="round"/>
+  <circle cx="420" cy="314" r="12" fill="#1C1C1C"/>
+  <circle cx="491" cy="314" r="12" fill="#1C1C1C"/>
+  <path d="M430 354C452 370 474 370 496 354" stroke="#A36A49" stroke-width="8" stroke-linecap="round"/>
+  <text x="450" y="840" text-anchor="middle" fill="#1B4332" font-family="Arial, sans-serif" font-size="38" font-weight="700">Zimbabwe Farmer</text>
+</svg>

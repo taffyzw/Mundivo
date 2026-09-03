@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { X, Plus, Upload, Tag, MapPin, DollarSign, Calendar, Package } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { X, ImagePlus, Package } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { ProductCategory } from '../../types';
 
@@ -9,21 +9,40 @@ export const ProductUploadModal: React.FC = () => {
   const [name, setName] = useState('');
   const [category, setCategory] = useState<ProductCategory>('Grains & Cereals');
   const [description, setDescription] = useState('');
-  const [pricePerUnit, setPricePerUnit] = useState<number>(320);
+  const [pricePerUnit, setPricePerUnit] = useState<number | ''>('');
   const [currency, setCurrency] = useState('USD');
   const [unit, setUnit] = useState('tonne');
-  const [quantityAvailable, setQuantityAvailable] = useState<number>(50);
-  const [minimumOrderQuantity, setMinimumOrderQuantity] = useState<number>(2);
-  const [location, setLocation] = useState('Mazowe, Mashonaland Central');
-  const [harvestDate, setHarvestDate] = useState('2024-11-15');
+  const [quantityAvailable, setQuantityAvailable] = useState<number | ''>('');
+  const [minimumOrderQuantity] = useState(1);
+  const [location, setLocation] = useState('');
+  const [harvestDate, setHarvestDate] = useState('');
   const [organic, setOrganic] = useState(false);
-  const [imageUrl, setImageUrl] = useState('https://images.unsplash.com/photo-1551754655-cd27e38d2076?w=800&auto=format&fit=crop&q=80');
+  const [imageUrl, setImageUrl] = useState('');
+  const [errors, setErrors] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    if (isProductUploadOpen && currentUser.role !== 'farmer') {
+      setIsProductUploadOpen(false);
+    }
+  }, [currentUser.role, isProductUploadOpen, setIsProductUploadOpen]);
 
   if (!isProductUploadOpen) return null;
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim()) return;
+    const nextErrors: Record<string, string> = {};
+    if (!name.trim()) nextErrors.name = 'Enter a product or crop name.';
+    if (!description.trim()) nextErrors.description = 'Add a description of the product.';
+    if (!location.trim()) nextErrors.location = 'Enter where the product is located.';
+    if (!harvestDate) nextErrors.harvestDate = 'Select an expected availability date.';
+    if (harvestDate && harvestDate < new Date().toISOString().split('T')[0]) {
+      nextErrors.harvestDate = 'Availability date cannot be in the past.';
+    }
+    if (!imageUrl) nextErrors.image = 'Add a product image.';
+    if (pricePerUnit === '' || pricePerUnit <= 0) nextErrors.price = 'Enter a price greater than zero.';
+    if (quantityAvailable === '' || quantityAvailable <= 0) nextErrors.quantity = 'Enter a quantity greater than zero.';
+    setErrors(nextErrors);
+    if (Object.keys(nextErrors).length > 0) return;
 
     addProduct({
       farmerId: currentUser.id,
@@ -33,10 +52,10 @@ export const ProductUploadModal: React.FC = () => {
       name,
       category,
       description,
-      pricePerUnit,
+      pricePerUnit: Number(pricePerUnit),
       currency,
       unit,
-      quantityAvailable,
+      quantityAvailable: Number(quantityAvailable),
       minimumOrderQuantity,
       location,
       harvestDate,
@@ -47,7 +66,26 @@ export const ProductUploadModal: React.FC = () => {
     });
 
     setIsProductUploadOpen(false);
+    setErrors({});
   };
+
+  const handleImageChange = (file: File | undefined) => {
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      setErrors((prev) => ({ ...prev, image: 'Choose a JPG, PNG, WEBP, or other image file.' }));
+      return;
+    }
+    if (file.size > 2 * 1024 * 1024) {
+      setErrors((prev) => ({ ...prev, image: 'Choose an image smaller than 2 MB.' }));
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => setImageUrl(typeof reader.result === 'string' ? reader.result : '');
+    reader.onerror = () => setErrors((prev) => ({ ...prev, image: 'The image could not be read. Try another file.' }));
+    reader.readAsDataURL(file);
+  };
+
+  const fieldError = (field: string) => errors[field] && <p className="text-[11px] font-bold text-rose-600">{errors[field]}</p>;
 
   return (
     <div
@@ -82,12 +120,13 @@ export const ProductUploadModal: React.FC = () => {
               <input
                 id="produce-name-input"
                 type="text"
-                required
                 value={name}
                 onChange={(e) => setName(e.target.value)}
+                onBlur={() => setErrors((prev) => ({ ...prev, name: '' }))}
                 placeholder="e.g. Grade A White Non-GMO Maize"
                 className="w-full px-4 py-2.5 rounded-xl border border-gray-200 bg-[#F8F9F4] text-stone-900 font-bold focus:bg-white focus:ring-2 focus:ring-[#1B4332] focus:outline-hidden"
               />
+              {fieldError('name')}
             </div>
 
             <div className="space-y-1">
@@ -120,11 +159,11 @@ export const ProductUploadModal: React.FC = () => {
                 id="produce-price-input"
                 type="number"
                 min={1}
-                required
                 value={pricePerUnit}
-                onChange={(e) => setPricePerUnit(Number(e.target.value))}
+                onChange={(e) => setPricePerUnit(e.target.value === '' ? '' : Number(e.target.value))}
                 className="w-full px-3 py-2.5 rounded-xl border border-gray-200 bg-[#F8F9F4] text-[#1B4332] focus:bg-white focus:ring-2 focus:ring-[#1B4332] focus:outline-hidden font-black"
               />
+              {fieldError('price')}
             </div>
 
             <div className="space-y-1">
@@ -154,11 +193,11 @@ export const ProductUploadModal: React.FC = () => {
                 id="produce-quantity-input"
                 type="number"
                 min={1}
-                required
                 value={quantityAvailable}
-                onChange={(e) => setQuantityAvailable(Number(e.target.value))}
+                onChange={(e) => setQuantityAvailable(e.target.value === '' ? '' : Number(e.target.value))}
                 className="w-full px-3 py-2.5 rounded-xl border border-gray-200 bg-[#F8F9F4] text-stone-900 font-bold focus:bg-white focus:ring-2 focus:ring-[#1B4332] focus:outline-hidden"
               />
+              {fieldError('quantity')}
             </div>
           </div>
 
@@ -171,12 +210,12 @@ export const ProductUploadModal: React.FC = () => {
               <input
                 id="produce-location-input"
                 type="text"
-                required
                 value={location}
                 onChange={(e) => setLocation(e.target.value)}
                 placeholder="District, Province"
                 className="w-full px-4 py-2.5 rounded-xl border border-gray-200 bg-[#F8F9F4] text-stone-900 font-bold focus:bg-white focus:ring-2 focus:ring-[#1B4332] focus:outline-hidden"
               />
+              {fieldError('location')}
             </div>
 
             <div className="space-y-1">
@@ -186,11 +225,12 @@ export const ProductUploadModal: React.FC = () => {
               <input
                 id="produce-harvest-date-input"
                 type="date"
-                required
                 value={harvestDate}
                 onChange={(e) => setHarvestDate(e.target.value)}
+                min={new Date().toISOString().split('T')[0]}
                 className="w-full px-4 py-2.5 rounded-xl border border-gray-200 bg-[#F8F9F4] text-stone-900 font-bold focus:bg-white focus:ring-2 focus:ring-[#1B4332] focus:outline-hidden"
               />
+              {fieldError('harvestDate')}
             </div>
           </div>
 
@@ -202,26 +242,36 @@ export const ProductUploadModal: React.FC = () => {
             <textarea
               id="produce-desc-textarea"
               rows={3}
-              required
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder="e.g. SC719 variety, moisture content tested at 12.5%, cleaned and bagged in standard 50kg polypropylene bags."
               className="w-full px-4 py-2.5 rounded-xl border border-gray-200 bg-[#F8F9F4] text-stone-900 font-medium focus:bg-white focus:ring-2 focus:ring-[#1B4332] focus:outline-hidden resize-none"
             />
+            {fieldError('description')}
           </div>
 
-          {/* Image URL / Sample Selection */}
+          {/* Image upload */}
           <div className="space-y-1">
             <label className="font-black text-stone-700 uppercase tracking-wider text-[11px]">
-              Produce Photo URL
+              <span className="inline-flex items-center gap-1"><ImagePlus size={13} /> Product Image</span>
             </label>
+            <input
+              id="produce-image-file-input"
+              type="file"
+              accept="image/*"
+              onChange={(e) => handleImageChange(e.target.files?.[0])}
+              className="w-full px-4 py-2.5 rounded-xl border border-gray-200 bg-[#F8F9F4] text-stone-700 font-medium file:mr-3 file:rounded-lg file:border-0 file:bg-[#1B4332] file:px-3 file:py-1.5 file:text-white"
+            />
             <input
               id="produce-image-url-input"
               type="url"
-              value={imageUrl}
+              value={imageUrl.startsWith('data:') ? '' : imageUrl}
               onChange={(e) => setImageUrl(e.target.value)}
+              placeholder="Or paste an image URL"
               className="w-full px-4 py-2.5 rounded-xl border border-gray-200 bg-[#F8F9F4] text-stone-900 font-medium focus:bg-white focus:ring-2 focus:ring-[#1B4332] focus:outline-hidden"
             />
+            {imageUrl && <img src={imageUrl} alt="Product preview" className="h-24 w-full rounded-xl object-cover" />}
+            {fieldError('image')}
           </div>
 
           {/* Organic checkbox */}
