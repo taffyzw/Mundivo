@@ -381,6 +381,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setTimeout(() => setToast(null), 3500);
   };
 
+  // Gate a write/action for visitors: open the sign-in modal instead of silently
+  // performing the action as the anonymous guest user. Returns true when authenticated.
+  const requireAuth = (actionDescription = 'complete this action'): boolean => {
+    if (isAuthenticated) return true;
+    setIsAuthModalOpen(true);
+    showToast(`Please sign in to ${actionDescription}.`, 'info');
+    return false;
+  };
+
   const createSupabaseProfile = async (sessionUser: import('@supabase/supabase-js').User): Promise<void> => {
     const requestedRole = sessionUser.user_metadata?.role;
     const role: UserRole = requestedRole === 'investor'
@@ -792,8 +801,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   // Switch role helper
   const switchUserRole = (role: UserRole) => {
     if (!isAuthenticated) {
-      setIsAuthModalOpen(true);
-      showToast('Please sign in to access a role-specific workspace.', 'info');
+      // Read-only perspective switch for visitors: toggles which public deck is shown.
+      if (role !== currentRole) {
+        setCurrentRole(role);
+        showToast(`Viewing as ${role === 'farmer' ? 'Farmer' : 'Investor'}. Sign in to use this role.`, 'info');
+      }
       return;
     }
     if (role !== currentUser.role) {
@@ -862,6 +874,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   // Swipe Handler
   const handleSwipe = (direction: 'like' | 'pass', opportunity: InvestmentOpportunity) => {
+    if (direction === 'like' && !requireAuth('express interest in a farm')) {
+      return;
+    }
     if (direction === 'like') {
       // Create match simulation
       const newMatch: Match = {
@@ -933,6 +948,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const handleInvestorSwipe = (direction: 'like' | 'pass', investor: InvestorCard) => {
+    if (direction === 'like' && !requireAuth('express interest in an investor')) {
+      return;
+    }
     if (direction === 'like') {
       const matchId = `match_${Date.now()}`;
       const newMatch: Match = {
@@ -1004,6 +1022,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   // Add Product
   const addProduct = (productData: Omit<Product, 'id' | 'createdAt'>) => {
+    if (!requireAuth('list a product on the marketplace')) return;
+    if (currentUser.role !== 'farmer') {
+      showToast('Only farmer accounts can list marketplace products.', 'warning');
+      return;
+    }
     const newProduct: Product = {
       ...productData,
       id: `prod_${Date.now()}`,
@@ -1022,6 +1045,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   // Create Product Inquiry
   const createInquiry = (inquiryData: Omit<ProductInquiry, 'id' | 'createdAt' | 'status'>) => {
+    if (!requireAuth('contact a farmer about a product')) return;
     const newInquiry: ProductInquiry = {
       ...inquiryData,
       id: `inq_${Date.now()}`,
@@ -1084,6 +1108,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   // Create Investment Pledge
   const createPledge = (amount: number, opportunity: InvestmentOpportunity, notes?: string) => {
+    if (!requireAuth('invest in a project')) return;
     const newPledge: InvestmentPledge = {
       id: `pledge_${Date.now()}`,
       investorId: currentUser.id,
@@ -1206,6 +1231,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   // Submit Report
   const submitReport = (reason: any, description: string) => {
+    if (!requireAuth('report a listing')) return;
     if (!reportTarget) return;
     const newReport: ReportItem = {
       id: `rep_${Date.now()}`,
@@ -1294,6 +1320,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   // Opportunity Moderation
   const moderateOpportunity = (oppId: string, status: OpportunityModerationStatus, notes?: string) => {
+    if (currentUser.role !== 'admin') {
+      showToast('Only admins can moderate opportunities.', 'error');
+      return;
+    }
     const opp = opportunities.find(o => o.id === oppId);
     const oppName = opp?.farmName || oppId;
 
@@ -1321,6 +1351,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   // Product Moderation
   const moderateProduct = (prodId: string, status: ProductModerationStatus, notes?: string) => {
+    if (currentUser.role !== 'admin') {
+      showToast('Only admins can moderate marketplace products.', 'error');
+      return;
+    }
     const prod = products.find(p => p.id === prodId);
     const prodName = prod?.name || prodId;
 

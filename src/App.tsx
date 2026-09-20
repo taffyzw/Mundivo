@@ -32,7 +32,13 @@ const MainContent: React.FC = () => {
     return <div className="min-h-screen grid place-items-center bg-[#F8F9F4] text-[#1B4332] text-sm font-bold">Securing your Farnivo session…</div>;
   }
 
-  const isPublicView = activeTab === 'home' || activeTab === 'landing';
+  const isPublicView =
+    activeTab === 'home' ||
+    activeTab === 'landing' ||
+    activeTab === 'discover' ||
+    activeTab === 'market' ||
+    activeTab === 'group-projects' ||
+    activeTab === 'farm-ai';
   const roleMismatch =
     (activeTab === 'farmer-dashboard' || activeTab === 'onboarding-farmer') && currentRole !== 'farmer' ||
     (activeTab === 'investor-dashboard' || activeTab === 'portfolio' || activeTab === 'onboarding-investor') && currentRole !== 'investor' ||

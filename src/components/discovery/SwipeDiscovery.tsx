@@ -33,12 +33,28 @@ export const SwipeDiscovery: React.FC = () => {
     setSelectedOpportunity,
     setSelectedInvestor,
     matches,
+    isAuthenticated,
+    setIsAuthModalOpen,
     switchUserRole,
   } = useApp();
 
   const [activeSubTab, setActiveSubTab] = useState<'deck' | 'matches'>('deck');
 
   if (activeSubTab === 'matches') {
+    if (!isAuthenticated) {
+      return (
+        <div className="min-h-[60vh] grid place-items-center p-6">
+          <div className="max-w-md w-full rounded-3xl bg-white border border-stone-200 shadow-xl p-8 text-center space-y-4">
+            <div className="mx-auto grid place-items-center w-12 h-12 rounded-2xl bg-emerald-50 text-[#1B4332]"><Heart size={23} /></div>
+            <h1 className="text-xl font-black text-[#1B4332]">Sign in to see your matches</h1>
+            <p className="text-sm text-stone-600">Matches, conversations and notifications are private to the account that owns them.</p>
+            <button onClick={() => setIsAuthModalOpen(true)} className="w-full rounded-xl bg-[#1B4332] py-3 text-sm font-bold text-white">Sign in or create an account</button>
+            <button onClick={() => setActiveSubTab('deck')} className="text-xs font-bold text-stone-500">Keep browsing farms</button>
+          </div>
+        </div>
+      );
+    }
+
     return (
       <div className="space-y-4">
         {/* Sub-tab Navigation */}

@@ -3,7 +3,7 @@ import { Calendar, CheckCircle2, DollarSign, MapPin, ShieldCheck, Users, X } fro
 import { useApp } from '../../context/AppContext';
 
 export const GroupProjectDetailModal: React.FC = () => {
-  const { selectedGroupProject, setSelectedGroupProject, commitToGroupProject, currentUser, currentRole } = useApp();
+  const { selectedGroupProject, setSelectedGroupProject, commitToGroupProject, currentUser, currentRole, isAuthenticated, setIsAuthModalOpen } = useApp();
   const [joinAmount, setJoinAmount] = useState(1000);
   const [isReviewing, setIsReviewing] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -134,8 +134,14 @@ export const GroupProjectDetailModal: React.FC = () => {
 
                 <button
                   type="button"
-                  onClick={() => setIsReviewing(true)}
-                  disabled={currentRole !== 'investor' || !currentUser.id || currentUser.id === 'guest'}
+                  onClick={() => {
+                    if (!isAuthenticated || !currentUser.id || currentUser.id === 'guest') {
+                      setIsAuthModalOpen(true);
+                      return;
+                    }
+                    setIsReviewing(true);
+                  }}
+                  disabled={isAuthenticated && currentRole !== 'investor'}
                   className="mt-5 w-full rounded-xl bg-[#E07A5F] px-4 py-3 text-sm font-black text-white disabled:opacity-60"
                 >
                   JOIN PROJECT

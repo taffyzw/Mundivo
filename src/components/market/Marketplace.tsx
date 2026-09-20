@@ -33,6 +33,8 @@ export const Marketplace: React.FC = () => {
     selectedProduct,
     setSelectedProduct,
     currentUser,
+    isAuthenticated,
+    setIsAuthModalOpen,
     showToast,
   } = useApp();
 
@@ -84,6 +86,10 @@ export const Marketplace: React.FC = () => {
           <button
             id="list-produce-btn"
             onClick={() => {
+              if (!isAuthenticated) {
+                setIsAuthModalOpen(true);
+                return;
+              }
               if (currentUser.role !== 'farmer') {
                 showToast('Only farmer accounts can list marketplace products.', 'warning');
                 return;

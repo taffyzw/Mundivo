@@ -30,6 +30,7 @@ export const GroupProjectsPage: React.FC = () => {
   const {
     currentUser,
     currentRole,
+    isAuthenticated,
     groupProjects,
     setSelectedGroupProject,
     createGroupProject,
@@ -103,7 +104,7 @@ export const GroupProjectsPage: React.FC = () => {
               Multiple investors can record investment commitments toward a single verified farm project. This MVP tracks commitments only and does not process payment transfers.
             </p>
           </div>
-          {currentRole === 'farmer' && (
+          {isAuthenticated && currentRole === 'farmer' && (
             <button
               type="button"
               onClick={() => setShowCreateForm((open) => !open)}
@@ -116,7 +117,7 @@ export const GroupProjectsPage: React.FC = () => {
         </div>
       </div>
 
-      {currentRole === 'farmer' && showCreateForm && (
+      {isAuthenticated && currentRole === 'farmer' && showCreateForm && (
         <form onSubmit={handleCreate} className="rounded-[32px] border border-stone-200 bg-white p-5 sm:p-6 shadow-sm space-y-5">
           <div className="flex items-center justify-between gap-3">
             <div>
@@ -193,7 +194,7 @@ export const GroupProjectsPage: React.FC = () => {
         </form>
       )}
 
-      {currentRole === 'farmer' && myProjects.length > 0 && (
+      {isAuthenticated && currentRole === 'farmer' && myProjects.length > 0 && (
         <section className="space-y-4">
           <div className="flex items-center justify-between">
             <h2 className="text-lg font-black text-[#1B4332]">My Group Projects</h2>

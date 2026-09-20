@@ -29,7 +29,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
   isOpen,
   onClose,
 }) => {
-  const { createInquiry, currentUser, openReportModal, showToast } = useApp();
+  const { createInquiry, currentUser, openReportModal, isAuthenticated, setIsAuthModalOpen, showToast } = useApp();
 
   const [inquiryQuantity, setInquiryQuantity] = useState<number>(() =>
     product ? product.minimumOrderQuantity || 5 : 5
@@ -44,6 +44,12 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
   if (!isOpen || !product) return null;
 
   const totalCost = inquiryQuantity * offeredPrice;
+
+  // deliveryOptions is an optional field; legacy/demo products may omit it.
+  const productDeliveryOptions =
+    product.deliveryOptions && product.deliveryOptions.length > 0
+      ? product.deliveryOptions
+      : ['Farm Pickup', 'Local Delivery'];
 
   const handleSendInquiry = (e: React.FormEvent) => {
     e.preventDefault();
@@ -194,7 +200,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                 Fulfillment & Delivery Channels
               </h4>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                {product.deliveryOptions.map((opt, idx) => (
+                {productDeliveryOptions.map((opt, idx) => (
                   <div key={idx} className="flex items-center gap-2.5 p-3 rounded-xl bg-[#F8F9F4] border border-gray-200 text-stone-800">
                     <Truck size={16} className="text-[#1B4332] shrink-0" />
                     <span className="text-xs font-bold">{opt}</span>
@@ -257,7 +263,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                     onChange={(e) => setDeliveryPreference(e.target.value)}
                     className="w-full p-2.5 rounded-xl border border-gray-200 bg-white font-bold text-stone-800 focus:ring-2 focus:ring-[#1B4332] focus:outline-hidden"
                   >
-                    {product.deliveryOptions.map((opt, i) => (
+                    {productDeliveryOptions.map((opt, i) => (
                       <option key={i} value={opt}>
                         {opt}
                       </option>
@@ -322,7 +328,13 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
           </div>
 
           <button
-            onClick={() => setShowInquiryForm(!showInquiryForm)}
+            onClick={() => {
+              if (!isAuthenticated) {
+                setIsAuthModalOpen(true);
+                return;
+              }
+              setShowInquiryForm(!showInquiryForm);
+            }}
             className="px-6 py-3 rounded-xl bg-[#1B4332] hover:bg-[#153427] text-white font-black text-xs sm:text-sm shadow-md flex items-center gap-2 transition-all transform active:scale-98"
           >
             <MessageSquare size={16} />

@@ -30,6 +30,8 @@ export const OpportunityDetailModal: React.FC = () => {
     setActiveThreadId,
     setActiveTab,
     openReportModal,
+    isAuthenticated,
+    setIsAuthModalOpen,
     showToast,
   } = useApp();
 
@@ -44,6 +46,10 @@ export const OpportunityDetailModal: React.FC = () => {
   const fundedPercent = Math.min(100, Math.round((opp.amountRaised / opp.fundingRequired) * 100));
 
   const handleMessageFarmer = () => {
+    if (!isAuthenticated) {
+      setIsAuthModalOpen(true);
+      return;
+    }
     // If a thread exists for this farmer or match, switch to it
     setActiveThreadId('match_1');
     setActiveTab('messages');
@@ -51,6 +57,10 @@ export const OpportunityDetailModal: React.FC = () => {
   };
 
   const handleSaveToggle = () => {
+    if (!isAuthenticated) {
+      setIsAuthModalOpen(true);
+      return;
+    }
     setIsSaved(!isSaved);
     showToast(isSaved ? 'Removed from saved opportunities' : 'Saved to your portfolio watchlist', 'info');
   };
@@ -452,7 +462,13 @@ export const OpportunityDetailModal: React.FC = () => {
 
               <button
                 id="invest-now-btn"
-                onClick={() => setIsPledgeModalInternalOpen(true)}
+                onClick={() => {
+                  if (!isAuthenticated) {
+                    setIsAuthModalOpen(true);
+                    return;
+                  }
+                  setIsPledgeModalInternalOpen(true);
+                }}
                 className="flex-2 sm:flex-none px-6 py-3 rounded-xl bg-[#1B4332] hover:bg-[#153427] text-white font-black text-xs sm:text-sm shadow-md hover:shadow-lg flex items-center justify-center gap-2 transition-all transform active:scale-98"
               >
                 <DollarSign size={18} />
