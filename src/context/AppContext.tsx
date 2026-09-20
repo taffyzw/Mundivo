@@ -509,6 +509,21 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   // Restore the Supabase-managed session; credentials and tokens are never handled by the app.
   useEffect(() => {
     let active = true;
+
+    // Password-recovery links land here as /?code=...&type=recovery. supabase-js
+    // strips the one-time `code` after exchanging it but keeps `type=recovery`,
+    // and its PASSWORD_RECOVERY event can fire before this effect subscribes
+    // (the client auto-initializes at module load). Detect the flow from the URL
+    // so the "Set new password" form always opens.
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search);
+      const flowType = params.get('type') ?? new URLSearchParams(window.location.hash.slice(1)).get('type');
+      if (flowType === 'recovery') {
+        setIsPasswordRecovery(true);
+        setIsAuthModalOpen(true);
+      }
+    }
+
     const syncSession = async (session: import('@supabase/supabase-js').Session | null) => {
       if (!active) return;
       if (!session) {
