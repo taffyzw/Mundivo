@@ -146,7 +146,7 @@ interface AppContextType {
 
   // Farmer Profile Management
   farmerProfile: FarmerProfile | null;
-  saveFarmerProfile: (profileData: Omit<FarmerProfile, 'userId'>) => Promise<{ success: boolean; error?: string }>;
+  saveFarmerProfile: (profileData: FarmDetailsPayload) => Promise<{ success: boolean; error?: string }>;
   uploadFarmerDocument: (file: File, documentType: string) => Promise<{ success: boolean; error?: string }>;
 
   // Admin Moderation
@@ -210,6 +210,61 @@ type SupabaseProfile = {
   onboarding_completed: boolean | null;
   is_active: boolean | null;
 };
+
+type FarmDetailsPayload = Omit<FarmerProfile, 'userId'> & {
+  landTenure: string;
+  leaseNumber: string;
+  fundingRequired: number;
+  projectedReturnPercent: number;
+  expectedDurationMonths: number;
+  purpose: string;
+};
+
+const DEFAULT_GROUP_PROJECT_IMAGE = 'https://images.unsplash.com/photo-1501004318641-b39e6451bec6?w=1200&auto=format&fit=crop&q=80';
+
+/**
+ * Maps a `group_projects` row from Supabase onto the client-side GroupProject
+ * model. The database table intentionally stores a subset of the fields the
+ * UI presents (review lifecycle in `status`, funding ask in
+ * `funding_target`, terms in `minimum_contribution` / `maximum_contribution`
+ * / `duration_months`); fields without a database column fall back to
+ * sensible defaults so the UI never renders a broken card.
+ */
+function mapGroupProjectRow(row: Record<string, unknown>): GroupProject | null {
+  if (!row || !row.id || !row.title) return null;
+  const dbStatus = String(row.status || '').toLowerCase();
+  const approved = dbStatus === 'approved';
+  const rejected = dbStatus === 'rejected';
+  return {
+    id: String(row.id),
+    farmId: row.farm_id ? String(row.farm_id) : '',
+    farmerId: row.farmer_id ? String(row.farmer_id) : '',
+    farmerName: row.farmer_name ? String(row.farmer_name) : '',
+    farmName: row.farm_name ? String(row.farm_name) : '',
+    projectName: String(row.title),
+    description: row.description ? String(row.description) : '',
+    cropType: row.crop_type ? String(row.crop_type) : '',
+    location: row.location ? String(row.location) : '',
+    farmSize: Number(row.farm_size) || 0,
+    fundingTarget: Number(row.funding_target) || 0,
+    minimumContribution: Number(row.minimum_contribution) || 0,
+    maximumContribution: row.maximum_contribution != null ? Number(row.maximum_contribution) : undefined,
+    projectDuration: Number(row.duration_months) || 0,
+    expectedProduction: row.expected_production ? String(row.expected_production) : '',
+    expectedRevenue: Number(row.expected_revenue) || 0,
+    projectedInvestorReturn: Number(row.projected_investor_return) || 0,
+    status: approved ? 'OPEN' : 'PENDING_REVIEW',
+    amountCommitted: Number(row.amount_committed) || 0,
+    numberOfInvestors: Number(row.number_of_investors) || 0,
+    createdDate: row.created_at ? String(row.created_at).slice(0, 10) : '',
+    verificationStatus: approved ? 'approved' : rejected ? 'rejected' : 'pending',
+    rejectionReason: row.rejection_reason ? String(row.rejection_reason) : undefined,
+    images: [DEFAULT_GROUP_PROJECT_IMAGE],
+    publicFarmerName: row.public_farmer_name ? String(row.public_farmer_name) : '',
+    publicFarmName: row.public_farm_name ? String(row.public_farm_name) : '',
+    verificationBadge: approved ? 'Verified Farm' : 'Pending Verification',
+  };
+}
 
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   // All Users directory with account statuses
@@ -570,19 +625,34 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   useEffect(() => {
     if (!isAuthenticated || !currentUser.id || currentUser.id === 'guest') return;
 
+    // Authenticated users read the group projects their role is permitted to
+    // see directly from Supabase (RLS constrains the rows per role). The
+    // legacy /api/group-projects endpoint does not exist on the static Netlify
+    // deployment, so server-based syncing can never run in production.
     const syncGroupProjects = async () => {
       try {
-        const response = await fetch('/api/group-projects', { credentials: 'include' });
-        if (!response.ok) return;
-        const payload = await response.json();
-        if (Array.isArray(payload.projects)) {
-          setGroupProjects(payload.projects);
-        }
-        if (Array.isArray(payload.commitments)) {
-          setGroupProjectCommitments(payload.commitments);
-        }
+        const { data: rows, error } = await supabase
+          .from('group_projects')
+          .select('*')
+          .order('created_at', { ascending: false })
+          .limit(100);
+        if (error) throw error;
+        if (!rows || rows.length === 0) return;
+        const mapped = rows
+          .map((row) => mapGroupProjectRow(row as Record<string, unknown>))
+          .filter((project): project is GroupProject => project !== null);
+        if (mapped.length === 0) return;
+        setGroupProjects((previous) => {
+          const existingIds = new Set(previous.map((project) => project.id));
+          const additions = mapped.filter((project) => !existingIds.has(project.id));
+          const updates = previous.map((project) => {
+            const fresh = mapped.find((candidate) => candidate.id === project.id);
+            return fresh || project;
+          });
+          return additions.length > 0 ? [...additions, ...updates] : updates;
+        });
       } catch (error) {
-        console.warn('Unable to sync group projects from server:', error);
+        console.warn('Unable to sync group projects from Supabase:', error);
       }
     };
 
@@ -604,6 +674,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const completeOnboarding = () => {
     setOnboardingStatus(prev => ({ ...prev, [currentUser.id]: true }));
+    // Persist to Supabase so the onboarded state survives a browser refresh.
+    void supabase
+      .from('profiles')
+      .upsert({ id: currentUser.id, onboarding_completed: true }, { onConflict: 'id' })
+      .then(({ error }) => {
+        if (error) {
+          console.warn('Unable to persist onboarding status to Supabase:', error.message);
+        }
+      });
   };
 
   const logout = async () => {
@@ -728,50 +807,197 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const createGroupProject = async (payload: Omit<GroupProject, 'id' | 'amountCommitted' | 'numberOfInvestors' | 'createdDate' | 'status' | 'verificationStatus' | 'farmerName' | 'publicFarmerName' | 'publicFarmName' | 'verificationBadge'> & { projectPhotos?: string[]; farmId: string; projectName: string; description: string; cropType: string; location: string; farmSize: number; fundingTarget: number; minimumContribution: number; maximumContribution?: number; projectDuration: number; expectedProduction: string; expectedRevenue: number; projectedInvestorReturn: number; images?: string[];}) => {
     if (!isAuthenticated) return { success: false, error: 'Sign in as a farmer to create a group project.' };
     if (currentUser.role !== 'farmer') return { success: false, error: 'Only farmers can create group projects.' };
+    if (payload.fundingTarget < 1000) return { success: false, error: 'Funding target must be at least $1,000.' };
+    if (!Number.isFinite(payload.minimumContribution) || payload.minimumContribution <= 0) {
+      return { success: false, error: 'Minimum contribution must be greater than zero.' };
+    }
+    if (payload.maximumContribution != null && payload.maximumContribution < payload.minimumContribution) {
+      return { success: false, error: 'Maximum contribution cannot be lower than the minimum contribution.' };
+    }
+    if (payload.projectedInvestorReturn < 5 || payload.projectedInvestorReturn > 60) {
+      return { success: false, error: 'Projected investor return must be between 5% and 60%.' };
+    }
 
     try {
-      const response = await fetch('/api/group-projects', {
-        method: 'POST',
-        credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      });
-      const data = await response.json().catch(() => ({}));
-      if (!response.ok) return { success: false, error: data?.error || 'Unable to create group project.' };
-      if (data.project) {
-        setGroupProjects(prev => [data.project, ...prev]);
-        showToast('Group project submitted for verification.', 'success');
+      const { data: { user }, error: authError } = await supabase.auth.getUser();
+      if (authError) throw authError;
+      if (!user) return { success: false, error: 'Sign in as a farmer to create a group project.' };
+
+      const profile = await ensureSupabaseProfile(user);
+      if (profile.role !== 'farmer') {
+        return { success: false, error: 'Only farmers can create group projects.' };
       }
-      return { success: true, project: data.project };
+
+      // Persist to Supabase using only the columns present on the
+      // `group_projects` table. The review lifecycle is held in `status`
+      // ('pending' | 'approved' | 'rejected'); funding/tenure fields the UI
+      // collects are kept in the in-session record.
+      const { data: inserted, error: insertError } = await supabase
+        .from('group_projects')
+        .insert({
+          farmer_id: user.id,
+          farm_id: payload.farmId || 'farm_profile_default',
+          title: payload.projectName.trim(),
+          description: payload.description.trim(),
+          location: payload.location.trim(),
+          funding_target: Number(payload.fundingTarget) || 0,
+          minimum_contribution: Number(payload.minimumContribution) || 0,
+          maximum_contribution: payload.maximumContribution != null ? Number(payload.maximumContribution) : null,
+          expected_production: payload.expectedProduction.trim(),
+          expected_revenue: Number(payload.expectedRevenue) || 0,
+          duration_months: Number(payload.projectDuration) || 0,
+          status: 'pending',
+        })
+        .select('*')
+        .single();
+      if (insertError) throw insertError;
+
+      const project: GroupProject = {
+        id: inserted.id,
+        farmId: inserted.farm_id || payload.farmId || '',
+        farmerId: inserted.farmer_id || user.id,
+        farmerName: currentUser.name,
+        farmName: payload.farmName || 'My Farm',
+        projectName: inserted.title || payload.projectName,
+        description: inserted.description || payload.description,
+        cropType: payload.cropType,
+        location: inserted.location || payload.location,
+        farmSize: Number(payload.farmSize) || 0,
+        fundingTarget: Number(inserted.funding_target ?? payload.fundingTarget) || 0,
+        minimumContribution: Number(inserted.minimum_contribution ?? payload.minimumContribution) || 0,
+        maximumContribution: inserted.maximum_contribution != null
+          ? Number(inserted.maximum_contribution)
+          : payload.maximumContribution,
+        projectDuration: Number(inserted.duration_months ?? payload.projectDuration) || 0,
+        expectedProduction: inserted.expected_production || payload.expectedProduction,
+        expectedRevenue: Number(inserted.expected_revenue ?? payload.expectedRevenue) || 0,
+        projectedInvestorReturn: Number(payload.projectedInvestorReturn) || 0,
+        status: 'PENDING_REVIEW',
+        amountCommitted: 0,
+        numberOfInvestors: 0,
+        createdDate: inserted.created_at ? String(inserted.created_at).slice(0, 10) : new Date().toISOString().split('T')[0],
+        verificationStatus: 'pending',
+        images: payload.images && payload.images.length > 0 ? payload.images : [DEFAULT_GROUP_PROJECT_IMAGE],
+        publicFarmerName: currentUser.name,
+        publicFarmName: payload.farmName || 'My Farm',
+        verificationBadge: 'Pending Verification',
+      };
+      setGroupProjects(prev => [project, ...prev]);
+      showToast('Group project submitted for verification.', 'success');
+      return { success: true, project };
     } catch (error) {
-      return { success: false, error: 'Unable to create group project.' };
+      console.error('Supabase group project creation failed:', error);
+      const message = error instanceof Error ? error.message : 'Unable to create group project.';
+      showToast(message, 'error');
+      return { success: false, error: message };
     }
   };
 
   const commitToGroupProject = async (projectId: string, amount: number) => {
-    if (!isAuthenticated) return { success: false, error: 'Sign in to make an investment commitment.' };
-    if (currentUser.role !== 'investor') return { success: false, error: 'Only investors can make investment commitments.' };
     if (!Number.isFinite(amount) || amount <= 0) return { success: false, error: 'Contribution amount must be positive.' };
 
     try {
-      const response = await fetch(`/api/group-projects/${projectId}/commit`, {
-        method: 'POST',
-        credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ amount }),
-      });
-      const data = await response.json().catch(() => ({}));
-      if (!response.ok) return { success: false, error: data?.error || 'Unable to submit commitment.' };
-      if (data.project) {
-        setGroupProjects(prev => prev.map(project => project.id === data.project.id ? data.project : project));
+      const { data: { user }, error: authError } = await supabase.auth.getUser();
+      if (authError) throw authError;
+      if (!user) return { success: false, error: 'Sign in to make an investment commitment.' };
+
+      const profile = await ensureSupabaseProfile(user);
+      if (profile.role !== 'investor') {
+        return { success: false, error: 'Only investors can make investment commitments.' };
       }
-      if (data.commitment) {
-        setGroupProjectCommitments(prev => [data.commitment, ...prev]);
+
+      const project = groupProjects.find((item) => item.id === projectId);
+      if (!project) return { success: false, error: 'This group project is no longer available.' };
+      if (project.status !== 'OPEN' || project.verificationStatus !== 'approved') {
+        return { success: false, error: 'This project is not currently open for commitments.' };
       }
-      showToast(`Investment commitment of $${amount.toLocaleString()} saved successfully.`, 'success');
-      return { success: true, commitment: data.commitment, project: data.project };
+
+      const { data: projectCommitments, error: projectCommitmentsError } = await supabase
+        .from('investment_commitments')
+        .select('amount, investor_id, status')
+        .eq('project_id', projectId)
+        .neq('status', 'cancelled');
+      if (projectCommitmentsError) throw projectCommitmentsError;
+      const persistedAmountCommitted = (projectCommitments || []).reduce(
+        (total, item) => total + Number(item.amount || 0),
+        0,
+      );
+      const persistedInvestorIds = new Set((projectCommitments || []).map((item) => item.investor_id));
+      const currentAmountCommitted = Math.max(project.amountCommitted, persistedAmountCommitted);
+      const remaining = Math.max(project.fundingTarget - currentAmountCommitted, 0);
+      const maximum = project.maximumContribution
+        ? Math.min(project.maximumContribution, remaining)
+        : remaining;
+      if (amount < project.minimumContribution) {
+        return { success: false, error: `The minimum contribution is $${project.minimumContribution.toLocaleString()}.` };
+      }
+      if (amount > maximum) {
+        return { success: false, error: `The maximum contribution is $${maximum.toLocaleString()}.` };
+      }
+      if (amount > remaining) {
+        return { success: false, error: 'Contribution cannot exceed the remaining project funding.' };
+      }
+
+      const { data: existing, error: duplicateError } = await supabase
+        .from('investment_commitments')
+        .select('id')
+        .eq('project_id', projectId)
+        .eq('investor_id', user.id)
+        .neq('status', 'cancelled')
+        .limit(1);
+      if (duplicateError) throw duplicateError;
+      if (existing.length > 0) {
+        return { success: false, error: 'You already have an active commitment for this project.' };
+      }
+
+      const { data: savedCommitment, error: saveError } = await supabase
+        .from('investment_commitments')
+        .insert({
+          project_id: projectId,
+          investor_id: user.id,
+          amount,
+          currency: 'USD',
+          status: 'pending',
+        })
+        .select('*')
+        .single();
+      if (saveError) throw saveError;
+
+      const { data: commitment, error: reloadError } = await supabase
+        .from('investment_commitments')
+        .select('*')
+        .eq('id', savedCommitment.id)
+        .eq('investor_id', user.id)
+        .single();
+      if (reloadError) throw reloadError;
+
+      const commitmentRecord: GroupProjectCommitment = {
+        id: commitment.id,
+        projectId: commitment.project_id,
+        investorId: commitment.investor_id,
+        investorName: currentUser.name || user.email || 'Investor',
+        amount: Number(commitment.amount),
+        commitmentDate: commitment.created_at || new Date().toISOString(),
+        status: commitment.status === 'cancelled' ? 'CANCELLED' : 'COMMITTED',
+        projectName: project.projectName,
+      };
+      const updatedProject: GroupProject = {
+        ...project,
+        amountCommitted: currentAmountCommitted + commitmentRecord.amount,
+        numberOfInvestors: persistedInvestorIds.size + (persistedInvestorIds.has(user.id) ? 0 : 1),
+        status: currentAmountCommitted + commitmentRecord.amount >= project.fundingTarget
+          ? 'FULLY_FUNDED'
+          : project.status,
+      };
+      setGroupProjects((previous) => previous.map((item) => item.id === projectId ? updatedProject : item));
+      setGroupProjectCommitments((previous) => [commitmentRecord, ...previous.filter((item) => item.id !== commitmentRecord.id)]);
+      showToast(`Investment commitment of $${amount.toLocaleString()} saved successfully. No money has been transferred.`, 'success');
+      return { success: true, commitment: commitmentRecord, project: updatedProject };
     } catch (error) {
-      return { success: false, error: 'Unable to submit investment commitment.' };
+      console.error('Supabase investment commitment failed:', error);
+      const message = error instanceof Error ? error.message : 'Unable to submit investment commitment.';
+      showToast(message, 'error');
+      return { success: false, error: message };
     }
   };
 
@@ -780,21 +1006,32 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (currentUser.role !== 'admin') return { success: false, error: 'Only admins can review group projects.' };
 
     try {
-      const response = await fetch(`/api/group-projects/${projectId}/review`, {
-        method: 'POST',
-        credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ status, reason }),
-      });
-      const data = await response.json().catch(() => ({}));
-      if (!response.ok) return { success: false, error: data?.error || 'Unable to review project.' };
-      if (data.project) {
-        setGroupProjects(prev => prev.map(project => project.id === data.project.id ? data.project : project));
-      }
+      const { data: updated, error: updateError } = await supabase
+        .from('group_projects')
+        .update({
+          status: status === 'approved' ? 'approved' : 'rejected',
+          rejection_reason: status === 'rejected' ? (reason?.trim() || 'Not approved.') : null,
+        })
+        .eq('id', projectId)
+        .select('*')
+        .single();
+      if (updateError) throw updateError;
+
+      const updatedProject: GroupProject = {
+        ...mapGroupProjectRow(updated as Record<string, unknown>),
+        id: projectId,
+        status: status === 'approved' ? 'OPEN' : 'PENDING_REVIEW',
+        verificationStatus: status === 'approved' ? 'approved' : 'rejected',
+        verificationBadge: status === 'approved' ? 'Verified Farm' : 'Pending Verification',
+      };
+      setGroupProjects(prev => prev.map(project => project.id === projectId ? updatedProject : project));
       showToast(`Project ${status === 'approved' ? 'approved' : 'rejected'} successfully.`, 'success');
-      return { success: true, project: data.project };
+      return { success: true, project: updatedProject };
     } catch (error) {
-      return { success: false, error: 'Unable to review this group project.' };
+      console.error('Supabase group project review failed:', error);
+      const message = error instanceof Error ? error.message : 'Unable to review this group project.';
+      showToast(message, 'error');
+      return { success: false, error: message };
     }
   };
 
@@ -1034,6 +1271,28 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     };
     setProducts(prev => [newProduct, ...prev]);
     showToast(`Published "${newProduct.name}" to Farm Marketplace!`, 'success');
+
+    // Best-effort persistence to the Supabase `products` table. A failure
+    // (missing grant, offline, or RLS) never blocks the farmer from listing —
+    // the record simply remains device-local until server sync is available.
+    void supabase
+      .from('products')
+      .insert({
+        farmer_id: currentUser.id,
+        name: newProduct.name,
+        category: newProduct.category,
+        price: Number(newProduct.pricePerUnit ?? newProduct.price ?? 0) || 0,
+        unit: newProduct.unit,
+        quantity: Number(newProduct.quantityAvailable ?? 0) || 0,
+        description: newProduct.description || '',
+        image_url: newProduct.images && newProduct.images.length > 0 ? newProduct.images[0] : null,
+      })
+      .then(({ error }) => {
+        if (error) {
+          console.warn('Marketplace product sync to Supabase failed:', error.message);
+          showToast('This listing is saved on this device only — server sync is unavailable right now.', 'info');
+        }
+      });
   };
 
   const deleteProduct = (productId: string) => {
@@ -1041,6 +1300,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (!product || product.farmerId !== currentUser.id) return;
     setProducts((prev) => prev.filter((item) => item.id !== productId));
     showToast(`Removed "${product.name}" from the marketplace.`, 'info');
+
+    // Best-effort mirror of the deletion; failures never resurrect the local listing.
+    void supabase
+      .from('products')
+      .delete()
+      .eq('id', productId)
+      .eq('farmer_id', currentUser.id)
+      .then(({ error }) => {
+        if (error) console.warn('Marketplace product delete sync failed:', error.message);
+      });
   };
 
   // Create Product Inquiry
@@ -1453,33 +1722,125 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   // Save Farmer Profile to Server
-  const saveFarmerProfile = async (profileData: Omit<FarmerProfile, 'userId'>): Promise<{ success: boolean; error?: string }> => {
-    if (!isAuthenticated || currentRole !== 'farmer') {
-      showToast('Only signed-in farmers can save farm details.', 'error');
-      return { success: false, error: 'Not authenticated as farmer' };
+  const saveFarmerProfile = async (profileData: FarmDetailsPayload): Promise<{ success: boolean; error?: string }> => {
+    const { data: { user }, error: authError } = await supabase.auth.getUser();
+    if (authError) {
+      console.error('Supabase authentication lookup failed while saving farm details:', authError);
+    }
+    if (!user) {
+      showToast('Please sign in before submitting farm details.', 'error');
+      return { success: false, error: 'Not authenticated' };
     }
 
     try {
-      const response = await fetch('/api/farmer/profile', {
-        method: 'POST',
-        credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(profileData),
-      });
-
-      const data = await response.json().catch(() => ({}));
-
-      if (!response.ok) {
-        const errorMsg = data.error || 'Failed to save farm details';
-        showToast(errorMsg, 'error');
-        return { success: false, error: errorMsg };
+      const profile = await ensureSupabaseProfile(user);
+      if (profile.role !== 'farmer') {
+        showToast('Only farmer accounts can save farm details.', 'error');
+        return { success: false, error: 'Authenticated user is not a farmer' };
       }
 
-      setFarmerProfile(data.profile);
+      const { data: existingFarms, error: lookupError } = await supabase
+        .from('farms')
+        .select('id')
+        .eq('farmer_id', user.id)
+        .order('created_at', { ascending: false })
+        .limit(1);
+
+      if (lookupError) {
+        console.error('Supabase existing farm lookup failed:', lookupError);
+        showToast(lookupError.message || 'Failed to check existing farm details', 'error');
+        return { success: false, error: lookupError.message || 'Failed to check existing farm details' };
+      }
+
+      const existingFarm = existingFarms?.[0];
+
+      // Only write columns that exist on the Supabase `farms` table. The
+      // financial/tenure fields (land tenure, lease number, funding required,
+      // projected return, expected duration) have no database column yet, so
+      // they stay in the in-session profile record instead of being sent to
+      // Supabase (sending them would make the whole upsert fail with
+      // PGRST204 "column does not exist").
+      const farmPayload = {
+        farm_name: profileData.farmName.trim(),
+        location: profileData.location.trim(),
+        province: profileData.province.trim(),
+        farm_size_hectares: Number(profileData.farmSizeHa) || 0,
+        farm_type: profileData.farmingType || 'Commercial',
+        crops: Array.isArray(profileData.crops) ? profileData.crops : [],
+        livestock: Array.isArray(profileData.livestock) ? profileData.livestock : [],
+        description: (profileData.purpose || profileData.description || '').trim(),
+      };
+
+      let farm;
+      if (existingFarm?.id) {
+        const { data: updatedFarm, error: updateError } = await supabase
+          .from('farms')
+          .update(farmPayload)
+          .eq('id', existingFarm.id)
+          .select('*')
+          .single();
+
+        if (updateError) {
+          console.error('Supabase farm details update failed:', {
+            farmId: existingFarm.id,
+            userId: user.id,
+            code: updateError.code,
+            message: updateError.message,
+            details: updateError.details,
+            hint: updateError.hint,
+          });
+          showToast(updateError.message || 'Failed to update farm details', 'error');
+          return { success: false, error: updateError.message || 'Failed to update farm details' };
+        }
+        farm = updatedFarm;
+      } else {
+        const { data: insertedFarm, error: insertError } = await supabase
+          .from('farms')
+          .insert({
+            farmer_id: user.id,
+            ...farmPayload,
+          })
+          .select('*')
+          .single();
+
+        if (insertError) {
+          console.error('Supabase farm details insert failed:', {
+            userId: user.id,
+            code: insertError.code,
+            message: insertError.message,
+            details: insertError.details,
+            hint: insertError.hint,
+          });
+          showToast(insertError.message || 'Failed to save farm details', 'error');
+          return { success: false, error: insertError.message || 'Failed to save farm details' };
+        }
+        farm = insertedFarm;
+      }
+
+      const savedProfile: FarmerProfile = {
+        ...profileData,
+        userId: user.id,
+        farmName: farm.farm_name,
+        location: farm.location,
+        province: farm.province,
+        farmSizeHa: Number(farm.farm_size_hectares ?? profileData.farmSizeHa),
+        farmingType: (farm.farm_type as any) || profileData.farmingType || 'Commercial',
+        crops: Array.isArray(farm.crops) ? farm.crops : profileData.crops,
+        livestock: Array.isArray(farm.livestock) ? farm.livestock : (profileData.livestock || []),
+        description: farm.description || profileData.description || profileData.purpose || '',
+        purpose: profileData.purpose,
+        landTenure: farm.land_tenure || profileData.landTenure || '99-Year Lease',
+        leaseNumber: farm.lease_number || profileData.leaseNumber || '',
+        fundingRequired: Number((farm.funding_required ?? profileData.fundingRequired) || 0),
+        projectedReturnPercent: Number((farm.projected_return_percent ?? profileData.projectedReturnPercent) || 0),
+        expectedDurationMonths: Number((farm.expected_duration_months ?? profileData.expectedDurationMonths) || 0),
+      } as FarmerProfile;
+      setFarmerProfile(savedProfile);
       showToast('Farm details saved successfully!', 'success');
       return { success: true };
     } catch (err) {
-      const errorMsg = err instanceof Error ? err.message : 'Network error saving farm details';
+      const errorMsg = err instanceof Error ? err.message : 'Unable to save farm details';
+      console.error('Unexpected farm details save failure:', err);
       showToast(errorMsg, 'error');
       return { success: false, error: errorMsg };
     }
@@ -1508,15 +1869,22 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         body: formData,
       });
 
-      const data = await response.json().catch(() => ({}));
+      let data: Record<string, unknown> = {};
+      try {
+        data = await response.json();
+      } catch {
+        // Static deployments (Netlify) serve the SPA fallback (index.html)
+        // for unknown /api paths, which cannot be a successful upload.
+        throw new Error('Document upload is not available on this deployment yet. Your farm details are still saved.');
+      }
 
       if (!response.ok) {
-        const errorMsg = data.error || 'Failed to upload document';
+        const errorMsg = typeof data.error === 'string' ? data.error : 'Failed to upload document';
         showToast(errorMsg, 'error');
         return { success: false, error: errorMsg };
       }
 
-      setFarmerProfile(data.profile);
+      setFarmerProfile(data.profile as FarmerProfile);
       showToast(`${file.name} uploaded successfully!`, 'success');
       return { success: true };
     } catch (err) {
@@ -1528,16 +1896,61 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   // Fetch Farmer Profile on Auth
   useEffect(() => {
-    if (isAuthenticated && currentRole === 'farmer') {
-      fetch('/api/farmer/profile', { credentials: 'include' })
-        .then(res => res.ok ? res.json() : null)
-        .then(data => {
-          if (data?.profile) {
-            setFarmerProfile(data.profile);
-          }
-        })
-        .catch(() => undefined);
-    }
+    if (!isAuthenticated || currentRole !== 'farmer') return;
+
+    let cancelled = false;
+
+    void supabase.auth.getUser().then(async ({ data: { user }, error }) => {
+      if (cancelled) return;
+      if (error) {
+        console.error('Supabase authentication lookup failed while loading farm details:', error);
+        return;
+      }
+      if (!user) return;
+
+      const { data: farm, error: farmError } = await supabase
+        .from('farms')
+        .select('*')
+        .eq('farmer_id', user.id)
+        .order('created_at', { ascending: false })
+        .limit(1)
+        .maybeSingle();
+
+      if (cancelled) return;
+
+      if (farmError) {
+        console.error('Supabase farm details load failed:', farmError);
+        showToast('Unable to load saved farm details.', 'error');
+        return;
+      }
+      if (farm) {
+        setFarmerProfile({
+          userId: user.id,
+          farmName: farm.farm_name || '',
+          location: farm.location || '',
+          province: farm.province || '',
+          farmSizeHa: Number(farm.farm_size_hectares || 0),
+          landTenure: farm.land_tenure || '99-Year Lease',
+          leaseNumber: farm.lease_number || '',
+          crops: Array.isArray(farm.crops) ? farm.crops : [],
+          fundingRequired: Number(farm.funding_required) || 0,
+          projectedReturnPercent: Number(farm.projected_return_percent) || 0,
+          expectedDurationMonths: Number(farm.expected_duration_months) || 0,
+          purpose: farm.description || '',
+          experienceYears: 0,
+          farmingType: (farm.farm_type as any) || 'Commercial',
+          livestock: Array.isArray(farm.livestock) ? farm.livestock : [],
+          description: farm.description || '',
+          uniqueFeatures: [],
+          images: [],
+          documents: [],
+          totalRaised: 0,
+          activeOpportunitiesCount: 0,
+        });
+      }
+    });
+
+    return () => { cancelled = true; };
   }, [isAuthenticated, currentRole]);
 
   // Farm AI Chat via Server Gemini Endpoint
@@ -1556,7 +1969,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setIsAiLoading(true);
 
     try {
-      const response = await fetch('/api/ai/chat', {
+      // The Vite dev server serves /api/ai/chat, but the static Netlify
+      // deployment has no server. When running on Netlify, call the
+      // farm-ai-chat serverless function instead; any failure falls through
+      // to the standard guidance below.
+      const isNetlifyHost = typeof window !== 'undefined' && /(^|\.)netlify\.app$/i.test(window.location.hostname);
+      const endpoint = isNetlifyHost ? '/.netlify/functions/farm-ai-chat' : '/api/ai/chat';
+      const response = await fetch(endpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

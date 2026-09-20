@@ -47,6 +47,17 @@ export const AuthModal: React.FC = () => {
       }
       setIsSubmitting(true);
       try {
+        // A valid password-recovery session is required before the password
+        // can be updated. The one-time recovery code that Supabase issued via
+        // the reset email (PKCE) is only good once — if it was already used,
+        // expired, or never exchanged (e.g. the link opened somewhere the
+        // exchange failed), updateUser would otherwise fail cryptically.
+        const { data: { session }, error: sessionError } = await supabase.auth.getSession();
+        if (sessionError) throw sessionError;
+        if (!session) {
+          setError('This password reset link is no longer valid. Please request a new one below.');
+          return;
+        }
         const { error } = await supabase.auth.updateUser({ password });
         if (error) throw error;
         await supabase.auth.signOut();
@@ -57,8 +68,20 @@ export const AuthModal: React.FC = () => {
         showToast('Your password has been updated. Please sign in with your new password.', 'success');
       } catch (err) {
         const message = err instanceof Error ? err.message.toLowerCase() : '';
+        const code = (err as { code?: string })?.code || '';
         if (message.includes('failed to fetch') || message.includes('network')) {
           setError('Unable to reach the authentication service. Please try again.');
+        } else if (code === 'over_request_rate_limit' || message.includes('rate limit') || message.includes('too many requests')) {
+          setError('Too many attempts. Please wait about a minute before trying again.');
+        } else if (
+          message.includes('auth session missing') ||
+          message.includes('session expired') ||
+          message.includes('invalid claim') ||
+          message.includes('recovery token') ||
+          message.includes('expired') ||
+          message.includes('jwt')
+        ) {
+          setError('This password reset link is no longer valid. It may have expired or already been used. Please request a new one below.');
         } else {
           setError('We could not update your password. Please request a new reset link and try again.');
         }
@@ -81,11 +104,25 @@ export const AuthModal: React.FC = () => {
         showToast('Check your email for a password reset link.', 'success');
         setMode('login');
       } catch (err) {
-        const message = err instanceof Error ? err.message.toLowerCase() : '';
+        const authError = err as { message?: string; code?: string; status?: number };
+        const message = (authError.message || '').toLowerCase();
+        const code = authError.code || '';
+        const status = authError.status || 0;
+        console.error('Password reset request failed:', {
+          message: authError.message || 'Unknown error',
+          code: code || 'unknown',
+          status: status || undefined,
+        });
         if (message.includes('failed to fetch') || message.includes('network')) {
           setError('Unable to reach the authentication service. Please try again.');
+        } else if (status === 429 || code === 'over_email_send_rate_limit' || code === 'over_request_rate_limit') {
+          setError('Too many reset requests sent. Please wait about a minute before trying again.');
+        } else if (status === 403 || code === 'email_address_not_authorized') {
+          setError('Password reset email delivery is not enabled for this address yet. Please contact Farnivo support.');
+        } else if (code === 'user_not_found' || message.includes('user not found') || message.includes('email not found')) {
+          setError('No Farnivo account is registered for this email address.');
         } else {
-          setError('We could not send a password reset email. Please check your email address and try again.');
+          setError('We could not send a password reset email. Please try again.');
         }
       } finally {
         setIsSubmitting(false);
@@ -167,6 +204,7 @@ export const AuthModal: React.FC = () => {
             {error && <p role="alert" className="rounded-xl bg-rose-50 border border-rose-100 px-3 py-2 text-xs font-semibold text-rose-700">{error}</p>}
             <button disabled={isSubmitting} type="submit" className="w-full rounded-xl bg-[#1B4332] hover:bg-[#143526] disabled:opacity-60 py-3 text-sm font-black text-white transition">{isSubmitting ? 'Please wait…' : mode === 'reset' ? 'Send reset link' : mode === 'recovery' ? 'Update password' : mode === 'login' ? `Sign in as ${role}` : `Create ${role} account`}</button>
             {mode === 'reset' && <button type="button" onClick={() => switchMode('login')} className="w-full text-xs font-bold text-stone-500 hover:text-stone-700">Back to sign in</button>}
+            {mode === 'recovery' && <button type="button" onClick={() => switchMode('reset')} className="w-full text-xs font-bold text-stone-500 hover:text-stone-700">Request a new reset link</button>}
           </form>
           <p className="mt-5 flex items-center justify-center gap-1.5 text-[11px] text-stone-500"><ShieldCheck size={14} className="text-[#718355]" /> Secure authentication and private sessions.</p>
         </div>
