@@ -2,6 +2,7 @@ import React from 'react';
 import { AppProvider, useApp } from './context/AppContext';
 import { Navbar } from './components/layout/Navbar';
 import { BottomNav } from './components/layout/BottomNav';
+import { SiteFooter } from './components/layout/SiteFooter';
 import { LandingPage } from './components/landing/LandingPage';
 import { SwipeDiscovery } from './components/discovery/SwipeDiscovery';
 import { FarmAI } from './components/ai/FarmAI';
@@ -171,6 +172,8 @@ const MainContent: React.FC = () => {
       <main className="flex-1 w-full max-w-7xl mx-auto px-2 sm:px-4 py-3 sm:py-6">
         {renderActiveView()}
       </main>
+
+      {isPublicView && <SiteFooter />}
 
       {/* Mobile Bottom Navigation */}
       <BottomNav />

@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">Mundivo</string>
-    <string name="title_activity_main">Mundivo</string>
+    <string name="app_name">MUNDIVO</string>
+    <string name="title_activity_main">MUNDIVO</string>
     <string name="package_name">com.farnivo.app</string>
     <string name="custom_url_scheme">com.farnivo.app</string>
 </resources>

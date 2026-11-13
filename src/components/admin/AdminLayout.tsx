@@ -126,11 +126,11 @@ export const AdminLayout: React.FC = () => {
       {/* Mobile Top Bar */}
       <div className="md:hidden bg-slate-900 text-white p-4 flex items-center justify-between sticky top-0 z-40">
         <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-lg bg-emerald-500 flex items-center justify-center font-black text-slate-950">
-            FN
+          <div className="w-8 h-8 rounded-lg bg-white flex items-center justify-center overflow-hidden shadow-sm">
+            <img src="/mundivo-symbol.png" alt="" className="h-7 w-7 object-contain" />
           </div>
           <div>
-            <span className="font-bold text-sm block leading-none">Mundivo Admin</span>
+            <span className="font-bold text-sm block leading-none">MUNDIVO Admin</span>
             <span className="text-[10px] text-emerald-400 font-medium">Zimbabwe Core Operations</span>
           </div>
         </div>
@@ -152,11 +152,11 @@ export const AdminLayout: React.FC = () => {
         {/* Sidebar Header */}
         <div className="p-5 border-b border-slate-800 flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-emerald-600 to-emerald-400 flex items-center justify-center font-black text-slate-950 text-lg shadow-lg">
-              FN
+            <div className="w-10 h-10 rounded-2xl bg-white flex items-center justify-center overflow-hidden shadow-lg">
+              <img src="/mundivo-symbol.png" alt="" className="h-8 w-8 object-contain" />
             </div>
             <div>
-              <h2 className="font-black text-white text-base tracking-tight leading-tight">Mundivo Admin</h2>
+              <h2 className="font-black text-white text-base tracking-tight leading-tight">MUNDIVO Admin</h2>
               <span className="text-[11px] text-emerald-400 font-semibold flex items-center gap-1">
                 <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
                 Super Admin Console

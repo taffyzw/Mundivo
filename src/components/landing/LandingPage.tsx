@@ -10,6 +10,8 @@ import {
   LayoutDashboard,
   Shield,
   MessageSquare,
+  Smartphone,
+  Download,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 
@@ -30,10 +32,13 @@ export const LandingPage: React.FC = () => {
           <span>Connecting Agriculture. Growing Opportunity.</span>
         </div>
 
-        <div className="space-y-2">
-          <h1 className="text-3xl sm:text-4xl lg:text-5xl font-black text-[#1B4332] tracking-tight">
-            Mundivo
-          </h1>
+        <div className="space-y-3">
+          <h1 className="sr-only">MUNDIVO</h1>
+          <img
+            src="/mundivo-logo-full.png"
+            alt="MUNDIVO — Connecting Agriculture. Growing Opportunity."
+            className="mx-auto block h-28 sm:h-36 w-auto object-contain"
+          />
           <p className="text-base sm:text-lg text-stone-700 font-medium max-w-xl mx-auto leading-relaxed">
             {!isAuthenticated && <>Zimbabwe’s trusted digital meeting place for farmers building resilient businesses and investors backing transparent agricultural growth.</>}
             {isAuthenticated && isFarmer && (
@@ -60,6 +65,28 @@ export const LandingPage: React.FC = () => {
         </div>
 
         {!isAuthenticated && <div className="flex flex-wrap justify-center gap-3 pt-2"><button onClick={() => setIsAuthModalOpen(true)} className="rounded-xl bg-[#1B4332] px-5 py-3 text-sm font-black text-white shadow-lg hover:bg-[#143526]">Join as a farmer or investor</button><button onClick={() => setIsAuthModalOpen(true)} className="rounded-xl border border-[#1B4332] px-5 py-3 text-sm font-black text-[#1B4332] hover:bg-[#F1F3EC]">Sign in securely</button></div>}
+
+        {/* Android app download */}
+        <div className="mx-auto flex w-full max-w-2xl flex-col items-center justify-between gap-3 rounded-2xl border border-[#81B29A]/35 bg-white/80 p-4 shadow-sm sm:flex-row sm:text-left">
+          <div className="flex items-center gap-3">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#E9EDC9] text-[#1B4332]">
+              <Smartphone size={22} aria-hidden="true" />
+            </div>
+            <div>
+              <p className="text-sm font-black text-[#1B4332]">MUNDIVO for Android</p>
+              <p className="text-[11px] font-medium text-stone-500">Android app installation required.</p>
+            </div>
+          </div>
+          <a
+            href="/downloads/mundivo-android.apk"
+            download="Mundivo-Android.apk"
+            type="application/vnd.android.package-archive"
+            className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#1B4332] px-5 py-3 text-xs font-black text-white shadow-md transition-colors hover:bg-[#143526] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#81B29A] focus-visible:ring-offset-2 sm:w-auto"
+          >
+            <Download size={16} className="text-[#E9EDC9]" aria-hidden="true" />
+            Download MUNDIVO for Android
+          </a>
+        </div>
 
         <div className="overflow-hidden rounded-[28px] border border-[#D7D7CD] bg-white shadow-sm">
           <img

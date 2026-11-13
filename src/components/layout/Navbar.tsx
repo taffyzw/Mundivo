@@ -37,20 +37,24 @@ export const Navbar: React.FC = () => {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 sm:h-18 flex items-center justify-between gap-4">
         {/* Brand Logo & Name */}
         <div
-          id="farnivo-logo"
+          id="mundivo-logo"
           onClick={() => setActiveTab('home')}
           className="flex items-center gap-2.5 cursor-pointer select-none"
         >
-          <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-[#1B4332] text-white flex items-center justify-center shadow-xs">
-            <Sprout size={18} className="text-[#81B29A] stroke-[2.5]" />
-          </div>
-          <div>
-            <h1 className="text-base sm:text-lg font-black text-[#1B4332] tracking-tight leading-none">
-              Mundivo
+          <img
+            src="/mundivo-logo-full.png"
+            alt="MUNDIVO — Connecting Agriculture. Growing Opportunity."
+            className="hidden sm:block h-14 lg:h-16 w-auto object-contain"
+          />
+          <div className="flex sm:hidden items-center gap-2">
+            <img
+              src="/mundivo-symbol.png"
+              alt=""
+              className="h-10 w-10 object-contain"
+            />
+            <h1 className="text-base font-black text-[#1B4332] tracking-tight leading-none">
+              MUNDIVO
             </h1>
-            <p className="text-[9px] uppercase tracking-wider text-stone-400 font-bold hidden sm:block">
-              Connecting Agriculture. Growing Opportunity.
-            </p>
           </div>
         </div>
 
