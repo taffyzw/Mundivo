@@ -168,7 +168,7 @@ export const AdminReports: React.FC = () => {
                     <td className="px-6 py-4 text-xs text-slate-600">
                       <div>
                         <span className="font-semibold text-slate-800">{report.reporterName}</span>
-                        <span className="text-slate-400 block">{report.createdAt}</span>
+                        <span className="text-slate-400 block">{report.timestamp}</span>
                       </div>
                     </td>
 
@@ -260,7 +260,7 @@ export const AdminReports: React.FC = () => {
                 </div>
                 <div className="p-3 bg-slate-50 rounded-xl border border-slate-100">
                   <span className="text-slate-400 font-semibold block">Report Date</span>
-                  <span className="font-bold text-slate-800">{selectedReport.createdAt}</span>
+                  <span className="font-bold text-slate-800">{selectedReport.timestamp}</span>
                 </div>
               </div>
 

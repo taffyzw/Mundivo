@@ -34,7 +34,7 @@ export const AdminNotifications: React.FC = () => {
   const recipientCount =
     audience === 'all'
       ? allUsers.length
-      : allUsers.filter(u => u.role === audience.slice(0, -1)).length || 15;
+      : allUsers.filter(u => u.role === audience.slice(0, -1)).length;
 
   return (
     <div className="space-y-6">
@@ -101,7 +101,7 @@ export const AdminNotifications: React.FC = () => {
                 Delivery Priority
               </label>
               <div className="px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-xs text-slate-700 font-semibold flex items-center justify-between">
-                <span>⚡ Real-time Notification Banner + In-App Push</span>
+                <span>⚡ In-App Notification Banner (push delivery not configured)</span>
                 <span className="text-emerald-700 font-bold">Instant</span>
               </div>
             </div>

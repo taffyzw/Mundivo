@@ -29,7 +29,7 @@ const MainContent: React.FC = () => {
   const { activeTab, toast, isAuthenticated, isAuthInitializing, currentRole, setIsAuthModalOpen, setActiveTab } = useApp();
 
   if (isAuthInitializing) {
-    return <div className="min-h-screen grid place-items-center bg-[#F8F9F4] text-[#1B4332] text-sm font-bold">Securing your Farnivo session…</div>;
+    return <div className="min-h-screen grid place-items-center bg-[#F8F9F4] text-[#1B4332] text-sm font-bold">Securing your Mundivo session…</div>;
   }
 
   const isPublicView =
@@ -40,9 +40,9 @@ const MainContent: React.FC = () => {
     activeTab === 'group-projects' ||
     activeTab === 'farm-ai';
   const roleMismatch =
-    (activeTab === 'farmer-dashboard' || activeTab === 'onboarding-farmer') && currentRole !== 'farmer' ||
-    (activeTab === 'investor-dashboard' || activeTab === 'portfolio' || activeTab === 'onboarding-investor') && currentRole !== 'investor' ||
-    activeTab === 'buyer-dashboard' ||
+    ((activeTab === 'farmer-dashboard' || activeTab === 'onboarding-farmer') && currentRole !== 'farmer') ||
+    ((activeTab === 'investor-dashboard' || activeTab === 'portfolio' || activeTab === 'onboarding-investor') && currentRole !== 'investor') ||
+    (activeTab === 'buyer-dashboard' && currentRole !== 'buyer') ||
     (activeTab === 'admin' && currentRole !== 'admin');
 
   if (!isAuthenticated && !isPublicView) {
@@ -51,9 +51,9 @@ const MainContent: React.FC = () => {
         <div className="max-w-md w-full rounded-3xl bg-white border border-stone-200 shadow-xl p-8 text-center space-y-4">
           <div className="mx-auto grid place-items-center w-12 h-12 rounded-2xl bg-emerald-50 text-[#1B4332]"><LockKeyhole size={23} /></div>
           <h1 className="text-xl font-black text-[#1B4332]">Sign in to continue</h1>
-          <p className="text-sm text-stone-600">Farnivo keeps farmer and investor workspaces private to the account that owns them.</p>
+          <p className="text-sm text-stone-600">Mundivo keeps farmer and investor workspaces private to the account that owns them.</p>
           <button onClick={() => setIsAuthModalOpen(true)} className="w-full rounded-xl bg-[#1B4332] py-3 text-sm font-bold text-white">Sign in or create an account</button>
-          <button onClick={() => setActiveTab('home')} className="text-xs font-bold text-stone-500">Return to Farnivo home</button>
+          <button onClick={() => setActiveTab('home')} className="text-xs font-bold text-stone-500">Return to Mundivo home</button>
         </div>
         <AuthModal />
       </div>
@@ -67,13 +67,19 @@ const MainContent: React.FC = () => {
           <div className="max-w-md w-full rounded-3xl bg-white border border-stone-200 shadow-xl p-8 text-center space-y-4">
             <div className="mx-auto grid place-items-center w-12 h-12 rounded-2xl bg-rose-50 text-rose-700"><LockKeyhole size={23} /></div>
             <h1 className="text-xl font-black text-[#1B4332]">Access denied</h1>
-            <p className="text-sm text-stone-600">This area is restricted to authenticated Farnivo administrators.</p>
-            <button onClick={() => setActiveTab('home')} className="w-full rounded-xl bg-[#1B4332] py-3 text-sm font-bold text-white">Return to Farnivo home</button>
+            <p className="text-sm text-stone-600">This area is restricted to authenticated Mundivo administrators.</p>
+            <button onClick={() => setActiveTab('home')} className="w-full rounded-xl bg-[#1B4332] py-3 text-sm font-bold text-white">Return to Mundivo home</button>
           </div>
         </div>
       );
     }
-    const workspace = currentRole === 'farmer' ? 'farmer-dashboard' : 'investor-dashboard';
+    const workspace = currentRole === 'farmer'
+      ? 'farmer-dashboard'
+      : currentRole === 'investor'
+        ? 'investor-dashboard'
+        : currentRole === 'buyer'
+          ? 'buyer-dashboard'
+          : 'admin';
     return (
       <div className="min-h-screen grid place-items-center bg-[#F8F9F4] p-5">
         <div className="max-w-md w-full rounded-3xl bg-white border border-stone-200 shadow-xl p-8 text-center space-y-4">

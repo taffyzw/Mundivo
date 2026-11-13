@@ -2,6 +2,14 @@
   command = "npm run build"
   publish = "dist/web"
 
+# Keep the Farm AI API rewrite ahead of the SPA fallback. The Express server in
+# server.ts is not deployed by Netlify; this path maps to the bundled function.
+[[redirects]]
+  from = "/api/ai/chat"
+  to = "/.netlify/functions/farm-ai-chat"
+  status = 200
+  force = true
+
 [[redirects]]
   from = "/*"
   to = "/index.html"

@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { VerificationBadge } from '../common/VerificationBadge';
+import { FarmerDocumentsPanel } from './FarmerDocumentsPanel';
 
 export const FarmerDashboard: React.FC = () => {
   const {
@@ -29,7 +30,34 @@ export const FarmerDashboard: React.FC = () => {
     setIsProductUploadOpen,
     deleteProduct,
     isOnboardingComplete,
+    farmerProfile,
+    farmerProfileLoadState,
+    farmerProfileLoadError,
+    retryFarmerProfileLoad,
   } = useApp();
+
+  const onboardingFlagComplete = isOnboardingComplete();
+  const missingFarmWithCompleteFlag = onboardingFlagComplete
+    && (farmerProfileLoadState === 'not_found' || farmerProfileLoadState === 'inconsistent');
+  const loadedProfileWithIncompleteFlag = Boolean(farmerProfile)
+    && farmerProfileLoadState === 'loaded'
+    && !onboardingFlagComplete;
+  const isRetryingFarmLookup = farmerProfileLoadState === 'loading';
+  const landTenureLabel = farmerProfile?.landTenure
+    || (isRetryingFarmLookup
+      ? 'Checking saved records…'
+      : farmerProfileLoadState === 'error' || farmerProfileLoadState === 'inconsistent'
+        ? 'Unavailable'
+        : farmerProfileLoadState === 'not_found'
+          ? 'Not recorded'
+          : 'Not available yet');
+  const landTenureHelp = farmerProfile?.landTenure
+    ? 'Recorded in your farm profile'
+    : farmerProfileLoadState === 'error' || farmerProfileLoadState === 'inconsistent'
+      ? 'Farm records could not be verified; this is not a missing-value claim'
+      : farmerProfileLoadState === 'not_found'
+        ? 'No farm record was returned by the database'
+        : 'Saved farm details are not available yet';
 
   // Farmer's own opportunities & products
   const myOpportunities = opportunities.filter((o) => o.farmerId === currentUser.id);
@@ -48,7 +76,13 @@ export const FarmerDashboard: React.FC = () => {
             <span className="text-xs uppercase tracking-widest font-black text-[#E9EDC9]">
               Farmer Control Center
             </span>
-            <VerificationBadge type="verified_farmer" size="sm" />
+            {currentUser.verificationStatus === 'verified' || currentUser.verified ? (
+              <VerificationBadge type="verified_farmer" size="sm" />
+            ) : (
+              <span className="inline-flex items-center rounded-full border border-[#E9EDC9]/40 bg-white/10 px-2.5 py-0.5 text-[11px] font-bold text-[#E9EDC9]">
+                Verification pending
+              </span>
+            )}
           </div>
           <h1 className="text-2xl sm:text-3xl font-black tracking-tight">
             Welcome back, {currentUser.name}
@@ -112,19 +146,23 @@ export const FarmerDashboard: React.FC = () => {
             {myProducts.length}
           </div>
           <p className="text-[11px] text-stone-500 font-medium">
-            Verified harvest produce
+            Active marketplace listings
           </p>
         </div>
 
         <div className="p-5 sm:p-6 rounded-[28px] bg-white border border-gray-200 shadow-md space-y-1">
           <span className="text-[11px] font-black uppercase tracking-wider text-stone-400">
-            Land Verification Status
+            Land Tenure
           </span>
           <div className="text-sm sm:text-base font-black text-[#1B4332] flex items-center gap-1.5 pt-1">
-            <CheckCircle2 size={18} className="text-[#81B29A]" />
-            <span>99-Yr Lease Verified</span>
+            {farmerProfile?.landTenure ? (
+              <CheckCircle2 size={18} className="text-[#81B29A]" />
+            ) : (
+              <AlertCircle size={18} className="text-amber-500" />
+            )}
+            <span>{landTenureLabel}</span>
           </div>
-          <p className="text-[11px] text-stone-500 font-medium">Agritex Inspection: Cleared</p>
+          <p className="text-[11px] text-stone-500 font-medium">{landTenureHelp}</p>
         </div>
       </div>
 
@@ -151,12 +189,66 @@ export const FarmerDashboard: React.FC = () => {
         </div>
       </section>
 
-      {/* Active Campaigns Section */}
-      {!isOnboardingComplete() && (
+      {isRetryingFarmLookup && (
+        <div role="status" className="w-full p-4 rounded-2xl bg-stone-50 border border-stone-200 text-sm font-semibold text-stone-700">
+          Checking saved farm details…
+        </div>
+      )}
+
+      {farmerProfileLoadState === 'error' && (
+        <div className="w-full p-4 rounded-2xl bg-amber-50 border border-amber-200 text-sm text-amber-900">
+          <p className="font-bold">We could not verify your saved farm details.</p>
+          <p className="mt-1 text-xs">Your farm has not been treated as missing. Check your connection and try again.</p>
+          {farmerProfileLoadError && <p className="mt-1 text-xs text-amber-800">{farmerProfileLoadError}</p>}
+          <button
+            onClick={() => void retryFarmerProfileLoad()}
+            disabled={isRetryingFarmLookup}
+            className="mt-3 rounded-lg bg-[#1B4332] px-3 py-2 text-xs font-bold text-white disabled:cursor-wait disabled:opacity-60"
+          >
+            {isRetryingFarmLookup ? 'Checking farm records…' : 'Retry farm lookup'}
+          </button>
+        </div>
+      )}
+
+      {missingFarmWithCompleteFlag && farmerProfileLoadState !== 'error' && (
+        <div className="w-full p-4 rounded-2xl bg-rose-50 border border-rose-200 text-sm text-rose-900">
+          <p className="font-bold">Your account and farm records are out of sync.</p>
+          <p className="mt-1 text-xs">
+            Your account is marked as registered, but no saved farm record was returned. Your account has not been reset and you are not being treated as a new farmer. This is recoverable; retry the lookup before contacting support.
+          </p>
+          {farmerProfileLoadError && <p className="mt-1 text-xs text-rose-800">{farmerProfileLoadError}</p>}
+          <button
+            onClick={() => void retryFarmerProfileLoad()}
+            disabled={isRetryingFarmLookup}
+            className="mt-3 rounded-lg bg-[#1B4332] px-3 py-2 text-xs font-bold text-white disabled:cursor-wait disabled:opacity-60"
+          >
+            {isRetryingFarmLookup ? 'Checking farm records…' : 'Retry farm lookup'}
+          </button>
+        </div>
+      )}
+
+      {loadedProfileWithIncompleteFlag && (
+        <div className="w-full p-4 rounded-2xl bg-amber-50 border border-amber-200 text-sm text-amber-900">
+          <p className="font-bold">Your farm details are loaded, but the onboarding flag is not confirmed.</p>
+          <p className="mt-1 text-xs">We are not asking you to register again. Retry to synchronize your onboarding status.</p>
+          <button
+            onClick={() => void retryFarmerProfileLoad()}
+            disabled={isRetryingFarmLookup}
+            className="mt-3 rounded-lg bg-[#1B4332] px-3 py-2 text-xs font-bold text-white disabled:cursor-wait disabled:opacity-60"
+          >
+            {isRetryingFarmLookup ? 'Synchronizing…' : 'Retry synchronization'}
+          </button>
+        </div>
+      )}
+
+      {!onboardingFlagComplete && farmerProfileLoadState === 'not_found' && !missingFarmWithCompleteFlag && (
         <button onClick={() => setActiveTab('onboarding-farmer')} className="w-full p-4 rounded-2xl bg-amber-50 border border-amber-200 text-left text-sm font-bold text-amber-900">
           Complete your farm setup to unlock your full farmer profile →
         </button>
       )}
+
+      {farmerProfile && farmerProfileLoadState === 'loaded' && <FarmerDocumentsPanel />}
+
       <section className="space-y-3">
         <div className="flex items-center justify-between">
           <h3 className="text-lg font-black text-[#1B4332]">My Listed Products</h3>
@@ -166,10 +258,10 @@ export const FarmerDashboard: React.FC = () => {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {myProducts.map((product) => (
               <div key={product.id} className="flex items-center gap-4 p-4 rounded-[24px] bg-white border border-gray-200 shadow-md">
-                <img src={product.images[0]} alt="" className="w-16 h-16 rounded-2xl object-cover bg-stone-100" />
+                <img src={product.images?.[0] || '/images/zimbabwe/farm-landscape.svg'} alt="" className="w-16 h-16 rounded-2xl object-cover bg-stone-100" />
                 <div className="min-w-0 flex-1">
                   <h4 className="font-black text-[#2D312E] truncate">{product.name}</h4>
-                  <p className="text-xs text-stone-500">{product.quantityAvailable} {product.unit} · ${product.pricePerUnit}/{product.unit}</p>
+                  <p className="text-xs text-stone-500">{product.quantityAvailable} {product.unit} · ${product.pricePerUnit ?? product.price ?? 0}/{product.unit}</p>
                   <p className="text-[11px] text-stone-400 truncate">{product.location}</p>
                 </div>
                 <button
@@ -207,7 +299,9 @@ export const FarmerDashboard: React.FC = () => {
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {myOpportunities.map((opp) => {
-            const pct = Math.min(100, Math.round((opp.amountRaised / opp.fundingRequired) * 100));
+            const pct = opp.fundingRequired > 0
+              ? Math.min(100, Math.round((opp.amountRaised / opp.fundingRequired) * 100))
+              : 0;
             return (
               <div
                 key={opp.id}
@@ -257,10 +351,13 @@ export const FarmerDashboard: React.FC = () => {
           <div className="flex items-center justify-between">
             <h3 className="text-base font-black text-[#1B4332] flex items-center gap-2">
               <Calendar size={18} className="text-[#81B29A]" />
-              <span>Upcoming Agronomy Milestones</span>
+              <span>Example Agronomy Checklist</span>
             </h3>
-            <span className="text-[11px] text-stone-400 font-bold">October 2024</span>
+            <span className="text-[11px] text-stone-400 font-bold">Sample content</span>
           </div>
+          <p className="text-[11px] text-stone-500 font-medium">
+            These examples are not generated from your farm records or a live weather service.
+          </p>
 
           <div className="space-y-3">
             {[
@@ -319,22 +416,22 @@ export const FarmerDashboard: React.FC = () => {
           <div className="flex items-center justify-between">
             <h3 className="text-base font-black flex items-center gap-2 text-[#E9EDC9]">
               <Sparkles size={18} className="text-[#D4A373]" />
-              <span>Farm AI Agronomy Insights</span>
+              <span>Farm AI Starting Points</span>
             </h3>
             <span className="text-[10px] bg-white/10 px-2.5 py-0.5 rounded-full text-[#E9EDC9] font-black border border-white/20">
-              ZIMBABWE MET UPDATE
+              SAMPLE CONTENT
             </span>
           </div>
 
           <div className="p-4 rounded-2xl bg-white/10 border border-white/15 space-y-1.5 text-xs text-[#F1F3EC]">
-            <span className="font-black text-[#E9EDC9] block">🌧️ Regional Rainfall Forecast:</span>
+            <span className="font-black text-[#E9EDC9] block">🌧️ Example rainfall note:</span>
             <p className="leading-relaxed font-medium">
               Early seasonal precipitation expected in Mashonaland Central over the next 10 days. Optimal soil moisture window for maize seed drilling is approaching.
             </p>
           </div>
 
           <div className="p-4 rounded-2xl bg-white/10 border border-white/15 space-y-1.5 text-xs text-[#F1F3EC]">
-            <span className="font-black text-[#E9EDC9] block">🧪 Soil pH Recommendation:</span>
+            <span className="font-black text-[#E9EDC9] block">🧪 Example soil note:</span>
             <p className="leading-relaxed font-medium">
               Apply 500kg/Ha Agricultural Lime prior to final disk harrowing to maintain pH above 5.5 and optimize phosphorus absorption.
             </p>

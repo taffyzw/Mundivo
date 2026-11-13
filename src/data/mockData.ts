@@ -30,7 +30,7 @@ export const DEMO_USERS: User[] = [
     role: 'farmer',
     country: 'Zimbabwe',
     city: 'Bindura, Mashonaland Central',
-    avatar: 'https://images.unsplash.com/photo-1504593811423-6dd665756598?w=300&auto=format&fit=crop&q=80',
+    avatar: '/images/demo/people/zimbabwean-grain-farmer.webp',
     bio: 'Lead agronomist & commercial farmer with 14 years managing grain and oilseed rotation in the Mazowe valley basin.',
     verificationStatus: 'verified',
     badges: ['verified_farmer', 'verified_farm'],
@@ -44,7 +44,7 @@ export const DEMO_USERS: User[] = [
     role: 'farmer',
     country: 'Zimbabwe',
     city: 'Mazowe, Mashonaland Central',
-    avatar: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=300&auto=format&fit=crop&q=80',
+    avatar: '/images/demo/people/zimbabwean-horticulture-farmer.webp',
     bio: 'Pioneering solar-powered drip horticulture & high-density citrus orchards. Committed to export-grade standards.',
     verificationStatus: 'verified',
     badges: ['verified_farmer', 'verified_farm', 'verified_product'],
@@ -58,7 +58,7 @@ export const DEMO_USERS: User[] = [
     role: 'farmer',
     country: 'Zimbabwe',
     city: 'Matobo, Matabeleland South',
-    avatar: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=300&auto=format&fit=crop&q=80',
+    avatar: '/images/demo/people/zimbabwean-grain-farmer.webp',
     bio: 'Breeding drought-resilient Boran and Mashona beef cattle herds with regenerative rotational veld grazing.',
     verificationStatus: 'verified',
     badges: ['verified_farmer', 'verified_farm'],
@@ -72,7 +72,7 @@ export const DEMO_USERS: User[] = [
     role: 'farmer',
     country: 'Zimbabwe',
     city: 'Vumba / Mutare, Manicaland',
-    avatar: 'https://images.unsplash.com/photo-1580489944761-15a19d654956?w=300&auto=format&fit=crop&q=80',
+    avatar: '/images/demo/people/zimbabwean-horticulture-farmer.webp',
     bio: 'Specialist in organic export Macadamia nuts, Arabica coffee, and shade-grown passion fruit in eastern highlands.',
     verificationStatus: 'verified',
     badges: ['verified_farmer', 'verified_farm', 'verified_product'],
@@ -86,7 +86,7 @@ export const DEMO_USERS: User[] = [
     role: 'farmer',
     country: 'Zimbabwe',
     city: 'Gweru, Midlands',
-    avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=300&auto=format&fit=crop&q=80',
+    avatar: '/images/demo/people/zimbabwean-horticulture-farmer.webp',
     bio: 'Managing automated environmentally controlled broiler houses supplying high-protein white meat to Gweru & Kwekwe.',
     verificationStatus: 'pending',
     badges: ['verified_farmer'],
@@ -100,7 +100,7 @@ export const DEMO_USERS: User[] = [
     role: 'investor',
     country: 'Zimbabwe',
     city: 'Harare, Zimbabwe',
-    avatar: 'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?w=300&auto=format&fit=crop&q=80',
+    avatar: '/images/demo/people/zimbabwean-agribusiness-investor.webp',
     bio: 'Managing partner at Kambuzuma Agri Ventures. Deploying debt and equity into food security crops & agro-processing.',
     verificationStatus: 'verified',
     badges: ['verified_investor'],
@@ -114,7 +114,7 @@ export const DEMO_USERS: User[] = [
     role: 'investor',
     country: 'South Africa',
     city: 'Johannesburg / Harare',
-    avatar: 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=300&auto=format&fit=crop&q=80',
+    avatar: '/images/demo/people/african-impact-investor.webp',
     bio: 'Impact investor funding female-led agribusinesses, solar cold storage, and drip irrigation adoption across SADC.',
     verificationStatus: 'verified',
     badges: ['verified_investor'],
@@ -128,7 +128,7 @@ export const DEMO_USERS: User[] = [
     role: 'investor',
     country: 'United Kingdom',
     city: 'London (UK Zimbabwean Diaspora)',
-    avatar: 'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=300&auto=format&fit=crop&q=80',
+    avatar: '/images/demo/people/zimbabwean-agribusiness-investor.webp',
     bio: 'Diaspora syndicate coordinator mobilizing capital for export horticulture and modern grain silos in Zimbabwe.',
     verificationStatus: 'verified',
     badges: ['verified_investor'],
@@ -142,7 +142,7 @@ export const DEMO_USERS: User[] = [
     role: 'buyer',
     country: 'Zimbabwe',
     city: 'Harare, Zimbabwe',
-    avatar: 'https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?w=300&auto=format&fit=crop&q=80',
+    avatar: '/images/demo/people/zimbabwean-agribusiness-investor.webp',
     bio: 'Chief Procurement Manager for FreshDirect Supermarkets chain. Sourcing 20+ tonnes of fresh produce weekly.',
     verificationStatus: 'verified',
     badges: ['verified_product'],
@@ -151,13 +151,13 @@ export const DEMO_USERS: User[] = [
   {
     id: 'user_admin_1',
     name: 'Tafadzwa Chiwara',
-    email: 'admin@farnivo.africa',
+    email: 'admin@mundivo.africa',
     phone: '+263 77 000 1122',
     role: 'admin',
     country: 'Zimbabwe',
     city: 'Harare, Zimbabwe',
-    avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=300&auto=format&fit=crop&q=80',
-    bio: 'Platform Trust, Land Verification & Regulatory Compliance Officer at Farnivo Africa.',
+    avatar: '/images/demo/people/zimbabwean-horticulture-farmer.webp',
+    bio: 'Platform Trust, Land Verification & Regulatory Compliance Officer at Mundivo Africa.',
     verificationStatus: 'verified',
     badges: ['verified_investor', 'verified_farmer'],
     joinedDate: '2023-11-01',
@@ -370,7 +370,7 @@ export const DEMO_INVESTOR_CARDS: InvestorCard[] = [
     userId: 'user_investor_1',
     name: 'Simba Makoni',
     firmName: 'Kambuzuma Agri Ventures',
-    avatar: 'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?w=800&auto=format&fit=crop&q=80',
+    avatar: '/images/demo/people/zimbabwean-agribusiness-investor.webp',
     location: 'Harare, Zimbabwe',
     province: 'Harare',
     category: 'Commercial Grains & Pivot Irrigation',
@@ -387,7 +387,7 @@ export const DEMO_INVESTOR_CARDS: InvestorCard[] = [
     userId: 'user_investor_2',
     name: 'Nicole Davies',
     firmName: 'Savannah Impact Capital',
-    avatar: 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=800&auto=format&fit=crop&q=80',
+    avatar: '/images/demo/people/african-impact-investor.webp',
     location: 'Johannesburg / Harare',
     province: 'Mashonaland Central',
     category: 'Horticulture & Solar Cold Chain',
@@ -404,7 +404,7 @@ export const DEMO_INVESTOR_CARDS: InvestorCard[] = [
     userId: 'user_investor_3',
     name: 'Dr. Tapiwa Dube',
     firmName: 'Zim-Diaspora Agri Syndicate',
-    avatar: 'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=800&auto=format&fit=crop&q=80',
+    avatar: '/images/demo/people/zimbabwean-agribusiness-investor.webp',
     location: 'London (UK Diaspora) / Midlands',
     province: 'Midlands',
     category: 'Livestock, Feedlots & Silos',
@@ -421,7 +421,7 @@ export const DEMO_INVESTOR_CARDS: InvestorCard[] = [
     userId: 'user_investor_4',
     name: 'Amara Chitepo',
     firmName: 'Horizon Agro-Equity Fund',
-    avatar: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=800&auto=format&fit=crop&q=80',
+    avatar: '/images/demo/people/african-impact-investor.webp',
     location: 'Mutare, Manicaland',
     province: 'Manicaland',
     category: 'Specialty Coffee & Tree Crops',
@@ -438,7 +438,7 @@ export const DEMO_INVESTOR_CARDS: InvestorCard[] = [
     userId: 'user_investor_5',
     name: 'Kudakwashe Shumba',
     firmName: 'Zambezi Valley Agri Angels',
-    avatar: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=800&auto=format&fit=crop&q=80',
+    avatar: '/images/demo/people/zimbabwean-agribusiness-investor.webp',
     location: 'Bulawayo, Matabeleland',
     province: 'Matabeleland South',
     category: 'Livestock Breeding & Silage',
@@ -458,7 +458,7 @@ export const DEMO_OPPORTUNITIES: InvestmentOpportunity[] = [
     farmerId: 'user_farmer_1',
     farmName: 'Green Valley Commercial Farm',
     farmerName: 'Tendai Moyo',
-    farmerAvatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=300&auto=format&fit=crop&q=80',
+    farmerAvatar: '/images/demo/people/zimbabwean-grain-farmer.webp',
     location: 'Bindura North, Mazowe Basin',
     province: 'Mashonaland Central',
     category: 'Commercial Grains & Oilseeds',
@@ -515,7 +515,7 @@ export const DEMO_OPPORTUNITIES: InvestmentOpportunity[] = [
     farmerId: 'user_farmer_2',
     farmName: 'Mazowe Solar Citrus & Greenhouse Packhouse',
     farmerName: 'Chipo Sithole',
-    farmerAvatar: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=300&auto=format&fit=crop&q=80',
+    farmerAvatar: '/images/demo/people/zimbabwean-horticulture-farmer.webp',
     location: 'Mazowe Citrus Valley',
     province: 'Mashonaland Central',
     category: 'High-Density Export Horticulture',
@@ -569,7 +569,7 @@ export const DEMO_OPPORTUNITIES: InvestmentOpportunity[] = [
     farmerId: 'user_farmer_3',
     farmName: 'Matobo Boran Cattle & Pasture Ranch',
     farmerName: 'Farai Ncube',
-    farmerAvatar: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=300&auto=format&fit=crop&q=80',
+    farmerAvatar: '/images/demo/people/zimbabwean-grain-farmer.webp',
     location: 'Matobo Hills, Gwanda Corridor',
     province: 'Matabeleland South',
     category: 'Commercial Livestock & Breeding',
@@ -624,7 +624,7 @@ export const DEMO_OPPORTUNITIES: InvestmentOpportunity[] = [
     farmerId: 'user_farmer_4',
     farmName: 'Vumba Organic Macadamia & Coffee Estate',
     farmerName: 'Tariro Mutasa',
-    farmerAvatar: 'https://images.unsplash.com/photo-1580489944761-15a19d654956?w=300&auto=format&fit=crop&q=80',
+    farmerAvatar: '/images/demo/people/zimbabwean-horticulture-farmer.webp',
     location: 'Vumba Mountain Slopes',
     province: 'Manicaland',
     category: 'High-Value Export Tree Crops',
@@ -677,7 +677,7 @@ export const DEMO_OPPORTUNITIES: InvestmentOpportunity[] = [
     farmerId: 'user_farmer_5',
     farmName: 'Midlands Modern Broiler Poultry Complex',
     farmerName: 'Blessing Sibanda',
-    farmerAvatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=300&auto=format&fit=crop&q=80',
+    farmerAvatar: '/images/demo/people/zimbabwean-horticulture-farmer.webp',
     location: 'Gweru Industrial Agri-Hub',
     province: 'Midlands',
     category: 'Commercial Poultry & Feed',
@@ -1005,6 +1005,54 @@ export const DEMO_PRODUCTS: Product[] = [
     deliveryAvailable: true,
     createdAt: '2024-10-16',
   },
+  {
+    id: 'prod_9',
+    farmerId: 'user_farmer_1',
+    farmerName: 'Tendai Moyo',
+    farmerAvatar: '/images/demo/people/zimbabwean-grain-farmer.webp',
+    farmName: 'Green Valley Commercial Farm',
+    name: 'Grade 1 Winter Wheat',
+    category: 'Grains & Cereals',
+    description: 'Clean, high-protein milling wheat from an irrigated winter crop. Graded and bagged for commercial millers and bakeries.',
+    price: 450,
+    currency: 'USD',
+    unit: 'Metric Tonne (1,000 kg)',
+    quantityAvailable: 95,
+    minimumOrder: 5,
+    location: 'Bindura, Mashonaland Central',
+    province: 'Mashonaland Central',
+    images: ['/images/demo/market/maize-and-wheat.webp'],
+    harvestDate: 'Current season stock',
+    availabilityStatus: 'in_stock',
+    isVerified: true,
+    contactPreference: 'Chat',
+    deliveryAvailable: true,
+    createdAt: '2024-10-24',
+  },
+  {
+    id: 'prod_10',
+    farmerId: 'user_farmer_2',
+    farmerName: 'Chipo Sithole',
+    farmerAvatar: '/images/demo/people/zimbabwean-horticulture-farmer.webp',
+    farmName: 'Mazowe Citrus & Solar Horticulture',
+    name: 'Premium Cured Virginia Tobacco',
+    category: 'Farm Inputs & Fodder',
+    description: 'Carefully cured, export-quality Virginia tobacco leaf from a traceable Mashonaland crop, sorted for consistent grade and colour.',
+    price: 4.2,
+    currency: 'USD',
+    unit: 'kg',
+    quantityAvailable: 1800,
+    minimumOrder: 100,
+    location: 'Mazowe, Mashonaland Central',
+    province: 'Mashonaland Central',
+    images: ['/images/demo/market/tobacco-barn.webp'],
+    harvestDate: '2024 cured leaf lot',
+    availabilityStatus: 'in_stock',
+    isVerified: true,
+    contactPreference: 'WhatsApp',
+    deliveryAvailable: true,
+    createdAt: '2024-10-25',
+  },
 ];
 
 export const DEMO_MESSAGES: Record<string, Message[]> = {
@@ -1105,7 +1153,7 @@ export const DEMO_NOTIFICATIONS: Notification[] = [
     id: 'notif_3',
     userId: 'user_farmer_1',
     title: 'Farm Verification Approved ✓',
-    message: 'Your 99-Year Leasehold & Agritex Inspection documents were verified by Farnivo Compliance.',
+    message: 'Your 99-Year Leasehold & Agritex Inspection documents were verified by Mundivo Compliance.',
     type: 'verification',
     read: true,
     timestamp: '2 days ago',
@@ -1251,8 +1299,8 @@ export const DEMO_ANNOUNCEMENTS: AdminAnnouncement[] = [
   },
   {
     id: 'ann_3',
-    title: '🛡️ Farnivo Security & Anti-Fraud Notice',
-    message: 'Never share banking passwords or off-platform payment vouchers. All official pledges are tracked exclusively via Farnivo term sheets.',
+    title: '🛡️ Mundivo Security & Anti-Fraud Notice',
+    message: 'Never share banking passwords or off-platform payment vouchers. All official pledges are tracked exclusively via Mundivo term sheets.',
     audience: 'all',
     sentAt: '2024-10-22 09:00',
     sentBy: 'Tafadzwa Chiwara (Super Admin)',
@@ -1309,7 +1357,7 @@ export const DEFAULT_PLATFORM_SETTINGS: AdminPlatformSettings = {
   maintenanceMode: false,
   allowPublicRegistration: true,
   announcementBannerEnabled: false,
-  announcementBannerText: 'Welcome to Farnivo Zimbabwe — Connecting Agriculture. Growing Opportunity.',
+  announcementBannerText: 'Welcome to Mundivo Zimbabwe — Connecting Agriculture. Growing Opportunity.',
 };
 
 export const DEMO_FARM_AI_METRICS: FarmAiMetric = {
@@ -1360,3 +1408,58 @@ export const ZIM_COMMODITY_PRICES = [
   { commodity: 'Table Potatoes (15kg Pocket)', priceUsd: 8.5, unit: 'Pocket', trend: '+3.1%' },
 ];
 
+/**
+ * Locally bundled imagery used exclusively by seeded demo records.  Real user
+ * avatars and uploaded listing photos are never passed through this mapper.
+ */
+export const DEMO_IMAGE_ASSETS = {
+  farmHero: '/images/demo/farms/zimbabwe-maize-irrigation-hero.webp',
+  grainFarmer: '/images/demo/people/zimbabwean-grain-farmer.webp',
+  horticultureFarmer: '/images/demo/people/zimbabwean-horticulture-farmer.webp',
+  agribusinessInvestor: '/images/demo/people/zimbabwean-agribusiness-investor.webp',
+  impactInvestor: '/images/demo/people/african-impact-investor.webp',
+  maizeAndWheat: '/images/demo/market/maize-and-wheat.webp',
+  freshProduce: '/images/demo/market/fresh-produce.webp',
+  boranCattle: '/images/demo/market/boran-cattle.webp',
+  poultryHouse: '/images/demo/market/poultry-house.webp',
+  tobaccoBarn: '/images/demo/market/tobacco-barn.webp',
+} as const;
+
+function localDemoImage(source: string): string {
+  if (!source.includes('images.unsplash.com')) return source;
+
+  if (/1504593811423|1507003211169|1500648767791/.test(source)) return DEMO_IMAGE_ASSETS.grainFarmer;
+  if (/1573496359142|1580489944761|1534528741775/.test(source)) return DEMO_IMAGE_ASSETS.horticultureFarmer;
+  if (/1506794778202|1472099645785|1519085360753/.test(source)) return DEMO_IMAGE_ASSETS.agribusinessInvestor;
+  if (/1544005313/.test(source)) return DEMO_IMAGE_ASSETS.impactInvestor;
+  if (/1625246333195|1500937386664|1586771107445|1551754655/.test(source)) return DEMO_IMAGE_ASSETS.maizeAndWheat;
+  if (/1589923188900|1592417817098|1618160702438|1611080626919|1518977676601|1501004318641|1615485290382|1587049352846/.test(source)) return DEMO_IMAGE_ASSETS.freshProduce;
+  if (/1546445317|1570042225831/.test(source)) return DEMO_IMAGE_ASSETS.boranCattle;
+  if (/1548550023|1516467508483/.test(source)) return DEMO_IMAGE_ASSETS.poultryHouse;
+  return DEMO_IMAGE_ASSETS.farmHero;
+}
+
+function localizeDemoImages(value: unknown): void {
+  if (!value || typeof value !== 'object') return;
+  Object.entries(value as Record<string, unknown>).forEach(([key, child]) => {
+    if (typeof child === 'string') {
+      (value as Record<string, unknown>)[key] = localDemoImage(child);
+    } else {
+      localizeDemoImages(child);
+    }
+  });
+}
+
+// Keep source fixture URLs above intact for traceability while ensuring no demo
+// screen requests third-party stock imagery at runtime.
+[
+  DEMO_USERS,
+  DEMO_FARMER_PROFILES,
+  DEMO_INVESTOR_PROFILES,
+  DEMO_GROUP_PROJECTS,
+  DEMO_INVESTOR_CARDS,
+  DEMO_OPPORTUNITIES,
+  DEMO_MATCHES,
+  DEMO_PRODUCTS,
+  DEMO_MESSAGES,
+].forEach(localizeDemoImages);

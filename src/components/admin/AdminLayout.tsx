@@ -43,7 +43,7 @@ export const AdminLayout: React.FC = () => {
   const {
     currentRole,
     currentUser,
-    switchUserRole,
+    logout,
     setActiveTab,
     verificationRequests,
     reports,
@@ -130,7 +130,7 @@ export const AdminLayout: React.FC = () => {
             FN
           </div>
           <div>
-            <span className="font-bold text-sm block leading-none">Farnivo Admin</span>
+            <span className="font-bold text-sm block leading-none">Mundivo Admin</span>
             <span className="text-[10px] text-emerald-400 font-medium">Zimbabwe Core Operations</span>
           </div>
         </div>
@@ -156,7 +156,7 @@ export const AdminLayout: React.FC = () => {
               FN
             </div>
             <div>
-              <h2 className="font-black text-white text-base tracking-tight leading-tight">Farnivo Admin</h2>
+              <h2 className="font-black text-white text-base tracking-tight leading-tight">Mundivo Admin</h2>
               <span className="text-[11px] text-emerald-400 font-semibold flex items-center gap-1">
                 <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
                 Super Admin Console
@@ -227,24 +227,18 @@ export const AdminLayout: React.FC = () => {
 
           <div className="grid grid-cols-2 gap-2 pt-1">
             <button
-              onClick={() => {
-                switchUserRole('farmer');
-                setActiveTab('home');
-              }}
+              onClick={() => setActiveTab('home')}
               className="py-1.5 px-2.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-[11px] font-semibold text-center transition-colors truncate"
-              title="Switch to Farmer view"
+              title="Open the public app"
             >
               🌾 Public App
             </button>
             <button
-              onClick={() => {
-                switchUserRole('farmer');
-                setActiveTab('home');
-              }}
+              onClick={() => { void logout(); }}
               className="py-1.5 px-2.5 rounded-lg bg-rose-950/50 hover:bg-rose-900/60 text-rose-300 border border-rose-900/50 text-[11px] font-semibold text-center transition-colors flex items-center justify-center gap-1"
             >
               <LogOut className="w-3 h-3" />
-              Exit
+              Sign out
             </button>
           </div>
         </div>
@@ -255,7 +249,7 @@ export const AdminLayout: React.FC = () => {
         {/* Top Navbar */}
         <header className="bg-white border-b border-slate-200 px-6 py-4 sticky top-0 z-20 shadow-xs flex items-center justify-between">
           <div className="flex items-center gap-2 text-xs text-slate-500">
-            <span className="font-semibold text-slate-700">Farnivo Management Console</span>
+            <span className="font-semibold text-slate-700">Mundivo Management Console</span>
             <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
             <span className="font-bold text-emerald-700 capitalize">{activeNavItem.label}</span>
           </div>
@@ -266,7 +260,7 @@ export const AdminLayout: React.FC = () => {
               className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition-colors"
             >
               <ExternalLink className="w-3.5 h-3.5" />
-              Live Farnivo Frontend
+              Live Mundivo Frontend
             </button>
 
             <span className="px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">

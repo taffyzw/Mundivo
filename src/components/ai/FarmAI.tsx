@@ -15,6 +15,7 @@ import {
   Check,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
+import { copyTextToClipboard } from '../../lib/clipboard';
 import { SUGGESTED_FARM_AI_QUESTIONS } from '../../data/mockData';
 
 export const FarmAI: React.FC = () => {
@@ -67,10 +68,15 @@ export const FarmAI: React.FC = () => {
   };
 
   const copyToClipboard = (text: string, id: string) => {
-    navigator.clipboard.writeText(text);
-    setCopiedId(id);
-    showToast('Advisory text copied', 'info');
-    setTimeout(() => setCopiedId(null), 2000);
+    void copyTextToClipboard(text).then((copied) => {
+      if (!copied) {
+        showToast('Clipboard access is unavailable in this browser.', 'info');
+        return;
+      }
+      setCopiedId(id);
+      showToast('Advisory text copied', 'info');
+      setTimeout(() => setCopiedId(null), 2000);
+    });
   };
 
   return (

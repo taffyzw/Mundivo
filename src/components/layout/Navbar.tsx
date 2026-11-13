@@ -21,6 +21,7 @@ export const Navbar: React.FC = () => {
     setIsAuthModalOpen,
     logout,
     isOnboardingComplete,
+    farmerProfileLoadState,
   } = useApp();
 
   const mainNavItems = [
@@ -45,7 +46,7 @@ export const Navbar: React.FC = () => {
           </div>
           <div>
             <h1 className="text-base sm:text-lg font-black text-[#1B4332] tracking-tight leading-none">
-              Farnivo
+              Mundivo
             </h1>
             <p className="text-[9px] uppercase tracking-wider text-stone-400 font-bold hidden sm:block">
               Connecting Agriculture. Growing Opportunity.
@@ -102,9 +103,9 @@ export const Navbar: React.FC = () => {
         {/* Right Controls: authenticated role and account */}
         <div className="flex items-center gap-3">
           {isAuthenticated ? <>
-          {currentRole === 'farmer' && !isOnboardingComplete() && <button onClick={() => setActiveTab('onboarding-farmer')} className="hidden sm:inline-flex items-center rounded-xl bg-[#E9EDC9] px-3 py-2 text-xs font-black text-[#1B4332]">Complete Farm Profile</button>}
+          {currentRole === 'farmer' && !isOnboardingComplete() && farmerProfileLoadState === 'not_found' && <button onClick={() => setActiveTab('onboarding-farmer')} className="hidden sm:inline-flex items-center rounded-xl bg-[#E9EDC9] px-3 py-2 text-xs font-black text-[#1B4332]">Complete Farm Profile</button>}
           {currentRole === 'investor' && !isOnboardingComplete() && <button onClick={() => setActiveTab('onboarding-investor')} className="hidden sm:inline-flex items-center rounded-xl bg-[#E9EDC9] px-3 py-2 text-xs font-black text-[#1B4332]">Complete Investor Profile</button>}
-          <span className="hidden sm:inline-flex items-center gap-2 bg-[#F1F3EC] px-3.5 py-2 rounded-full border border-stone-200 text-xs font-bold text-[#1B4332]"><span className="w-2 h-2 bg-[#81B29A] rounded-full" />{currentRole === 'farmer' ? 'Farmer workspace' : currentRole === 'admin' ? 'Admin workspace' : 'Investor workspace'}</span>
+          <span className="hidden sm:inline-flex items-center gap-2 bg-[#F1F3EC] px-3.5 py-2 rounded-full border border-stone-200 text-xs font-bold text-[#1B4332]"><span className="w-2 h-2 bg-[#81B29A] rounded-full" />{currentRole === 'farmer' ? 'Farmer workspace' : currentRole === 'admin' ? 'Admin workspace' : currentRole === 'buyer' ? 'Buyer workspace' : 'Investor workspace'}</span>
           <button
             id="profile-nav-btn"
             onClick={() => setActiveTab('profile')}

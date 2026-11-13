@@ -32,7 +32,7 @@ export const VerificationBadge: React.FC<VerificationBadgeProps> = ({
         <span
           id="badge-verified-farmer"
           className={`inline-flex items-center rounded-full bg-[#1B4332]/10 text-[#1B4332] border border-[#1B4332]/20 shadow-2xs ${sizeClasses[size]} ${className}`}
-          title="Verified Farmer: Identity and agricultural credentials inspected by Farnivo Compliance"
+          title="Verified Farmer: Identity and agricultural credentials inspected by Mundivo Compliance"
         >
           <CheckCircle2 size={iconSizes[size]} className="text-[#1B4332] shrink-0" />
           {showLabel && <span>Verified Farmer</span>}

@@ -30,6 +30,10 @@ export const AdminMarketplaceManagement: React.FC = () => {
     product: Product;
   } | null>(null);
 
+  const categoryOptions = Array.from(
+    new Set<string>(products.map((product) => String(product.category || '')).filter(Boolean)),
+  ).sort((a, b) => a.localeCompare(b));
+
   const filteredProducts = products.filter(prod => {
     const matchesSearch =
       prod.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -74,7 +78,7 @@ export const AdminMarketplaceManagement: React.FC = () => {
             🌾 {products.length} Active Batches
           </span>
           <span className="text-xs font-bold px-3 py-1.5 rounded-xl bg-blue-50 text-blue-800 border border-blue-200">
-            🛒 100% Quality Inspected
+            🛒 Marketplace Moderation
           </span>
         </div>
       </div>
@@ -99,11 +103,9 @@ export const AdminMarketplaceManagement: React.FC = () => {
             className="w-full py-2 px-3 text-sm rounded-xl border border-slate-200 bg-slate-50 focus:ring-2 focus:ring-emerald-500 focus:outline-none"
           >
             <option value="all">All Produce Categories</option>
-            <option value="Grains & Cereals">Grains & Cereals</option>
-            <option value="Vegetables">Fresh Vegetables</option>
-            <option value="Fruits">Orchard & Citrus Fruits</option>
-            <option value="Poultry & Eggs">Poultry & Eggs</option>
-            <option value="Legumes">Legumes & Pulses</option>
+            {categoryOptions.map(category => (
+              <option key={category} value={category}>{category}</option>
+            ))}
           </select>
         </div>
 
@@ -114,7 +116,7 @@ export const AdminMarketplaceManagement: React.FC = () => {
             className="w-full py-2 px-3 text-sm rounded-xl border border-slate-200 bg-slate-50 focus:ring-2 focus:ring-emerald-500 focus:outline-none"
           >
             <option value="all">All Moderation Tiers</option>
-            <option value="active">Active & Verified</option>
+            <option value="active">Active / Listed</option>
             <option value="pending_approval">Pending Inspection</option>
             <option value="flagged">Flagged Pricing / Grade</option>
             <option value="removed">Delisted / Removed</option>
@@ -135,7 +137,7 @@ export const AdminMarketplaceManagement: React.FC = () => {
               <div>
                 <div className="relative h-44 overflow-hidden">
                   <img
-                    src={product.imageUrl}
+                    src={product.images?.[0] || "/images/zimbabwe/farm-landscape.svg"}
                     alt={product.name}
                     className="w-full h-full object-cover"
                   />
@@ -172,11 +174,11 @@ export const AdminMarketplaceManagement: React.FC = () => {
                   <div className="grid grid-cols-2 gap-2 text-xs bg-slate-50 p-3 rounded-xl border border-slate-100">
                     <div>
                       <span className="text-slate-400 font-semibold block">Price per Unit</span>
-                      <span className="font-bold text-emerald-700 text-sm">${product.pricePerUnit}/{product.unit}</span>
+                      <span className="font-bold text-emerald-700 text-sm">${product.pricePerUnit ?? product.price ?? 0}/{product.unit}</span>
                     </div>
                     <div>
                       <span className="text-slate-400 font-semibold block">Available Stock</span>
-                      <span className="font-bold text-slate-800 text-sm">{product.quantity} {product.unit}s</span>
+                      <span className="font-bold text-slate-800 text-sm">{product.quantityAvailable} {product.unit}s</span>
                     </div>
                   </div>
 
@@ -185,7 +187,7 @@ export const AdminMarketplaceManagement: React.FC = () => {
                       <MapPin className="w-3 h-3 text-slate-400" />
                       {product.location}
                     </span>
-                    <span>Min Order: {product.minOrder} {product.unit}s</span>
+                    <span>Min Order: {product.minimumOrder ?? product.minimumOrderQuantity ?? 1} {product.unit}s</span>
                   </div>
                 </div>
               </div>

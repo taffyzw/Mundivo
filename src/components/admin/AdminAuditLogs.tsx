@@ -54,7 +54,7 @@ export const AdminAuditLogs: React.FC = () => {
             Security & Administrative Audit Trail
           </h2>
           <p className="text-xs text-slate-500 mt-1">
-            Immutable log of all user status changes, KYC certifications, opportunity moderations, and policy updates.
+            Session log of user status changes, KYC actions, opportunity moderations and policy updates. It is not yet a server-side immutable audit trail.
           </p>
         </div>
 

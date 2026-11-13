@@ -221,7 +221,7 @@ export const MatchesPage: React.FC = () => {
             <p className="text-xs text-stone-500 font-medium leading-relaxed">
               {currentRole === 'farmer'
                 ? 'Swipe right on investors in the Discover deck to find partners who match your farm goals!'
-                : 'Swipe right on farm opportunities in the Discover deck to start connecting with verified farmers!'}
+                : 'Swipe right on farm opportunities in the Discover deck to start connecting with farmers!'}
             </p>
           </div>
 

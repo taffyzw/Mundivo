@@ -76,7 +76,7 @@ export const InvestorDetailModal: React.FC = () => {
             <div className="text-white">
               <h2 className="text-xl font-bold flex items-center gap-2">
                 {investor.name}
-                {investor.verified && <VerificationBadge status="verified" size="sm" />}
+                {investor.verified && <VerificationBadge type="verified_investor" size="sm" />}
               </h2>
               {investor.firmName && (
                 <p className="text-xs text-stone-200 font-medium flex items-center gap-1.5 mt-0.5">

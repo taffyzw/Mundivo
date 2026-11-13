@@ -71,7 +71,7 @@ export const ReportModal: React.FC = () => {
               rows={3}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              placeholder="Describe why this listing or user violates Farnivo safety standards..."
+              placeholder="Describe why this listing or user violates Mundivo safety standards..."
               className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 bg-[#F8F9F4] text-xs sm:text-sm font-medium text-stone-800 focus:bg-white focus:outline-hidden focus:ring-2 focus:ring-[#1B4332] resize-none"
             />
           </div>
@@ -79,7 +79,7 @@ export const ReportModal: React.FC = () => {
           <div className="flex items-start gap-2.5 p-3 rounded-2xl bg-rose-50 border border-rose-100 text-rose-800 text-xs font-medium">
             <AlertCircle size={16} className="shrink-0 mt-0.5" />
             <p>
-              Reports are audited by the Farnivo compliance team. Verified infractions result in immediate delisting and account suspension.
+              Reports are audited by the Mundivo compliance team. Verified infractions result in immediate delisting and account suspension.
             </p>
           </div>
 

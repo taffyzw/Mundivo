@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { Product } from '../../types';
+import { copyTextToClipboard } from '../../lib/clipboard';
 import { VerificationBadge } from '../common/VerificationBadge';
 
 interface ProductDetailModalProps {
@@ -32,10 +33,10 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
   const { createInquiry, currentUser, openReportModal, isAuthenticated, setIsAuthModalOpen, showToast } = useApp();
 
   const [inquiryQuantity, setInquiryQuantity] = useState<number>(() =>
-    product ? product.minimumOrderQuantity || 5 : 5
+    product ? product.minimumOrderQuantity ?? product.minimumOrder ?? 1 : 5
   );
   const [offeredPrice, setOfferedPrice] = useState<number>(() =>
-    product ? product.pricePerUnit : 100
+    product ? (product.pricePerUnit ?? product.price ?? 0) : 0
   );
   const [inquiryMessage, setInquiryMessage] = useState('');
   const [deliveryPreference, setDeliveryPreference] = useState('Farm Pickup');
@@ -73,12 +74,16 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
     if (navigator.share) {
       navigator.share({
         title: product.name,
-        text: `Check out ${product.name} from ${product.farmerName} on Farnivo Marketplace`,
+        text: `Check out ${product.name} from ${product.farmerName} on Mundivo Marketplace`,
         url: window.location.href,
       }).catch(() => {});
     } else {
-      navigator.clipboard.writeText(window.location.href);
-      showToast('Product link copied to clipboard!', 'success');
+      void copyTextToClipboard(window.location.href).then((copied) => {
+        showToast(
+          copied ? 'Product link copied to clipboard!' : 'Copy the product link from your browser address bar.',
+          copied ? 'success' : 'info',
+        );
+      });
     }
   };
 
@@ -113,7 +118,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
           {/* Main Image */}
           <div className="relative h-64 sm:h-72 w-full bg-stone-900">
             <img
-              src={product.images[0]}
+              src={product.images?.[0] || '/images/zimbabwe/farm-landscape.svg'}
               alt={product.name}
               className="w-full h-full object-cover"
             />
@@ -121,7 +126,13 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
 
             <div className="absolute bottom-4 left-4 right-4 text-white">
               <div className="flex items-center gap-2 mb-1">
-                <VerificationBadge type="verified_product" size="sm" />
+                {product.isVerified || product.farmerVerified ? (
+                  <VerificationBadge type="verified_product" size="sm" />
+                ) : (
+                  <span className="px-2.5 py-0.5 rounded-full border border-amber-200 bg-amber-50 text-[10px] font-black text-amber-800">
+                    Unverified listing
+                  </span>
+                )}
                 {product.organic && (
                   <span className="px-2.5 py-0.5 rounded-full bg-[#81B29A] text-[#1B4332] text-[11px] font-black border border-[#E9EDC9]">
                     Organic Certified
@@ -143,7 +154,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                 Price per Unit
               </span>
               <span className="text-lg font-black text-[#1B4332]">
-                ${product.pricePerUnit} <span className="text-xs font-bold text-stone-500">/{product.unit}</span>
+                ${product.pricePerUnit ?? product.price ?? 0} <span className="text-xs font-bold text-stone-500">/{product.unit}</span>
               </span>
             </div>
 
@@ -161,7 +172,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                 Min. Order
               </span>
               <span className="text-lg font-black text-[#D4A373]">
-                {product.minimumOrderQuantity} {product.unit}s
+                {product.minimumOrderQuantity ?? product.minimumOrder ?? 1} {product.unit}s
               </span>
             </div>
           </div>
@@ -178,9 +189,13 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-1.5">
                   <h4 className="font-black text-[#1B4332]">{product.farmerName}</h4>
-                  <VerificationBadge type="verified_farmer" size="sm" showLabel={false} />
+                  {product.farmerVerified && (
+                    <VerificationBadge type="verified_farmer" size="sm" showLabel={false} />
+                  )}
                 </div>
-                <p className="text-xs text-stone-600 font-medium">Producer • Verified Farm Origin</p>
+                <p className="text-xs text-stone-600 font-medium">
+                  Producer • {product.farmerVerified ? 'Verified farm origin' : 'Farm verification pending'}
+                </p>
               </div>
             </div>
 
@@ -232,7 +247,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                     </label>
                     <input
                       type="number"
-                      min={product.minimumOrderQuantity}
+                      min={product.minimumOrderQuantity ?? product.minimumOrder ?? 1}
                       max={product.quantityAvailable}
                       value={inquiryQuantity}
                       onChange={(e) => setInquiryQuantity(Number(e.target.value))}
@@ -324,7 +339,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
         <div className="p-4 border-t border-gray-200 bg-white flex items-center justify-between gap-3 shadow-md z-20">
           <div>
             <span className="text-[11px] text-stone-400 font-bold uppercase tracking-wider block">Asking Price</span>
-            <span className="text-lg font-black text-[#1B4332]">${product.pricePerUnit} /{product.unit}</span>
+            <span className="text-lg font-black text-[#1B4332]">${product.pricePerUnit ?? product.price ?? 0} /{product.unit}</span>
           </div>
 
           <button

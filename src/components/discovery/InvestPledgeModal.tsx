@@ -66,7 +66,7 @@ export const InvestPledgeModal: React.FC<InvestPledgeModalProps> = ({
           {/* Farm Quick Overview */}
           <div className="flex items-center gap-3.5 p-4 rounded-[22px] bg-[#F8F9F4] border border-gray-200">
             <img
-              src={opportunity.images[0] || opportunity.farmerAvatar}
+              src={opportunity.images?.[0] || '/images/zimbabwe/farm-landscape.svg' || opportunity.farmerAvatar}
               alt={opportunity.farmName}
               className="w-14 h-14 rounded-2xl object-cover border border-gray-300"
             />
@@ -177,7 +177,7 @@ export const InvestPledgeModal: React.FC<InvestPledgeModalProps> = ({
               className="mt-0.5 w-4 h-4 text-[#1B4332] rounded border-gray-300 focus:ring-[#1B4332]"
             />
             <span>
-              I understand this action records a non-binding expression of investment interest on Farnivo and initiates direct term sheet negotiations with the verified farm operator.
+              I understand this action records a non-binding expression of investment interest on Mundivo and initiates direct term sheet negotiations with the farm operator.
             </span>
           </label>
 

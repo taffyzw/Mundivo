@@ -101,7 +101,7 @@ export const GroupProjectsPage: React.FC = () => {
             <p className="text-[10px] font-black uppercase tracking-[0.22em] text-[#E9EDC9]">Group Projects</p>
             <h1 className="mt-2 text-2xl sm:text-3xl font-black">Collective farm funding for verified Zimbabwean projects</h1>
             <p className="mt-2 text-sm text-[#F1F3EC]/85 max-w-2xl">
-              Multiple investors can record investment commitments toward a single verified farm project. This MVP tracks commitments only and does not process payment transfers.
+              Multiple investors can record investment commitments toward a single farm project. This MVP tracks commitments only and does not process payment transfers.
             </p>
           </div>
           {isAuthenticated && currentRole === 'farmer' && (
@@ -202,7 +202,9 @@ export const GroupProjectsPage: React.FC = () => {
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {myProjects.map((project) => {
-              const progress = Math.min(100, Math.round((project.amountCommitted / project.fundingTarget) * 100));
+              const progress = project.fundingTarget > 0
+                ? Math.min(100, Math.round((project.amountCommitted / project.fundingTarget) * 100))
+                : 0;
               return (
                 <div key={project.id} className="rounded-[28px] border border-stone-200 bg-white p-5 shadow-sm">
                   <div className="flex items-start justify-between gap-3">
@@ -246,12 +248,14 @@ export const GroupProjectsPage: React.FC = () => {
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
             {openProjects.map((project) => {
-              const progress = Math.min(100, Math.round((project.amountCommitted / project.fundingTarget) * 100));
+              const progress = project.fundingTarget > 0
+                ? Math.min(100, Math.round((project.amountCommitted / project.fundingTarget) * 100))
+                : 0;
               const remaining = Math.max(project.fundingTarget - project.amountCommitted, 0);
 
               return (
                 <article key={project.id} className="overflow-hidden rounded-[30px] border border-stone-200 bg-white shadow-sm">
-                  <img src={project.images[0]} alt={project.projectName} className="h-48 w-full object-cover" />
+                  <img src={project.images?.[0] || '/images/zimbabwe/farm-landscape.svg'} alt={project.projectName} className="h-48 w-full object-cover" />
                   <div className="p-5 space-y-4">
                     <div className="flex items-start justify-between gap-3">
                       <div>

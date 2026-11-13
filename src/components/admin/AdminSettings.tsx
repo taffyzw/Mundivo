@@ -14,15 +14,15 @@ import {
 import { useApp } from '../../context/AppContext';
 
 export const AdminSettings: React.FC = () => {
-  const { platformSettings, updatePlatformSettings, showToast } = useApp();
+  const { platformSettings, updatePlatformSettings } = useApp();
 
   const [requireLandTenure, setRequireLandTenure] = useState(platformSettings.requireLandTenureForListing);
-  const [autoModeration, setAutoModeration] = useState(platformSettings.autoModerationEnabled);
+  const [autoModeration, setAutoModeration] = useState(platformSettings.autoFlagSuspiciousReturns);
   const [maxReturnCap, setMaxReturnCap] = useState(platformSettings.maxProjectedReturnCap);
-  const [platformFee, setPlatformFee] = useState(platformSettings.platformFeePercentage);
+  const [platformFee, setPlatformFee] = useState(platformSettings.platformFeePercent);
   const [maintenanceMode, setMaintenanceMode] = useState(platformSettings.maintenanceMode);
 
-  const [categories, setCategories] = useState<string[]>(platformSettings.produceCategories);
+  const [categories, setCategories] = useState<string[]>(platformSettings.marketplaceCategories);
   const [newCat, setNewCat] = useState('');
 
   const [provinces, setProvinces] = useState<string[]>(platformSettings.supportedProvinces);
@@ -32,11 +32,11 @@ export const AdminSettings: React.FC = () => {
     e.preventDefault();
     updatePlatformSettings({
       requireLandTenureForListing: requireLandTenure,
-      autoModerationEnabled: autoModeration,
+      autoFlagSuspiciousReturns: autoModeration,
       maxProjectedReturnCap: Number(maxReturnCap),
-      platformFeePercentage: Number(platformFee),
+      platformFeePercent: Number(platformFee),
       maintenanceMode: maintenanceMode,
-      produceCategories: categories,
+      marketplaceCategories: categories,
       supportedProvinces: provinces,
     });
   };
@@ -73,7 +73,7 @@ export const AdminSettings: React.FC = () => {
             Platform Security & Configuration Policies
           </h2>
           <p className="text-xs text-slate-500 mt-1">
-            Global limits, anti-fraud rules, fee schedules, crop classifications, and jurisdictional controls.
+            Limits, anti-fraud rules, fees, crop classifications and jurisdictional controls. These values are stored on this device; server-side policy enforcement is not connected yet.
           </p>
         </div>
 
@@ -121,9 +121,9 @@ export const AdminSettings: React.FC = () => {
             {/* Toggle 2: Auto-moderation */}
             <div className="p-4 rounded-xl border border-slate-200 bg-slate-50 flex items-center justify-between">
               <div>
-                <h4 className="font-bold text-slate-900 text-sm">Automated Agronomy Anomaly Check</h4>
+                <h4 className="font-bold text-slate-900 text-sm">Auto-flag Suspicious Returns</h4>
                 <p className="text-xs text-slate-500 mt-0.5">
-                  AI scans crop yield projection vs historical rainfall averages.
+                  Flag unusual return or dispute patterns for manual review.
                 </p>
               </div>
               <button
@@ -163,7 +163,7 @@ export const AdminSettings: React.FC = () => {
             {/* Numerical 2: Platform Fee */}
             <div className="p-4 rounded-xl border border-slate-200 bg-slate-50 space-y-2">
               <label className="block text-xs font-bold uppercase tracking-wider text-slate-700">
-                Farnivo Platform Success Fee (%)
+                Mundivo Platform Success Fee (%)
               </label>
               <div className="flex items-center gap-2">
                 <input

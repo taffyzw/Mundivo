@@ -14,7 +14,7 @@ export const GroupProjectDetailModal: React.FC = () => {
   }, [selectedGroupProject]);
 
   const progress = useMemo(() => {
-    if (!selectedGroupProject) return 0;
+    if (!selectedGroupProject || selectedGroupProject.fundingTarget <= 0) return 0;
     return Math.min(100, Math.round((selectedGroupProject.amountCommitted / selectedGroupProject.fundingTarget) * 100));
   }, [selectedGroupProject]);
 
@@ -37,7 +37,7 @@ export const GroupProjectDetailModal: React.FC = () => {
           <button type="button" onClick={() => setSelectedGroupProject(null)} className="absolute right-4 top-4 rounded-full bg-white/90 p-2 text-stone-700 shadow-sm">
             <X size={18} />
           </button>
-          <img src={selectedGroupProject.images[0]} alt={selectedGroupProject.projectName} className="h-64 w-full object-cover" />
+          <img src={selectedGroupProject.images?.[0] || '/images/zimbabwe/farm-landscape.svg'} alt={selectedGroupProject.projectName} className="h-64 w-full object-cover" />
         </div>
 
         {isReviewing ? (
@@ -66,7 +66,9 @@ export const GroupProjectDetailModal: React.FC = () => {
               <div>
                 <div className="flex items-center gap-2 text-[10px] font-black uppercase tracking-[0.22em] text-[#1B4332]">
                   <ShieldCheck size={14} />
-                  {selectedGroupProject.verificationBadge || 'Verified Farm'}
+                  {selectedGroupProject.verificationStatus === 'approved'
+                    ? (selectedGroupProject.verificationBadge || 'Verified project')
+                    : 'Verification pending'}
                 </div>
                 <h2 className="mt-2 text-2xl font-black text-[#2D312E]">{selectedGroupProject.projectName}</h2>
                 <div className="mt-2 flex flex-wrap items-center gap-4 text-xs text-stone-600">

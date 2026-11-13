@@ -27,10 +27,10 @@ export const InvestmentDisclaimer: React.FC<InvestmentDisclaimerProps> = ({ comp
     >
       <div className="flex items-center gap-2 font-black text-[#1B4332]">
         <ShieldAlert size={18} className="text-[#D4A373] shrink-0" />
-        <span>Farnivo Agricultural Investment & Risk Disclosure</span>
+        <span>Mundivo Agricultural Investment & Risk Disclosure</span>
       </div>
       <p className="leading-relaxed text-stone-700 font-medium">
-        All investment opportunities presented on Farnivo are simulated expressions of interest for MVP discovery purposes. Agricultural production involves biological, weather, and market price risks. Past performance and projected returns do not guarantee future yields. Users are urged to conduct independent due diligence. Real financial disbursements require accredited legal agreements and regulatory compliance under applicable Zimbabwean & international securities laws.
+        All investment opportunities presented on Mundivo are simulated expressions of interest for MVP discovery purposes. Agricultural production involves biological, weather, and market price risks. Past performance and projected returns do not guarantee future yields. Users are urged to conduct independent due diligence. Real financial disbursements require accredited legal agreements and regulatory compliance under applicable Zimbabwean & international securities laws.
       </p>
     </div>
   );

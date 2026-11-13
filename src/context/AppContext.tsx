@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
+import { Capacitor } from '@capacitor/core';
 import {
   User,
   UserRole,
@@ -22,6 +23,7 @@ import {
   AdminAnnouncement,
   AdminPlatformSettings,
   FarmAiMetric,
+  FarmerDocument,
   FarmerProfile,
   GroupProject,
   GroupProjectCommitment,
@@ -44,6 +46,16 @@ import {
   DEMO_FARM_AI_METRICS,
 } from '../data/mockData';
 import { supabase } from '../lib/supabase';
+import {
+  FarmerDocumentError,
+  createFarmerDocumentSignedUrl,
+  deleteFarmerDocumentFromStorage,
+  listAllFarmerDocumentsForAdmin,
+  listFarmerDocuments,
+  replaceFarmerDocumentInStorage,
+  reviewFarmerDocumentRecord,
+  uploadFarmerDocumentToStorage,
+} from '../lib/farmerDocuments';
 
 interface AppContextType {
   currentUser: User;
@@ -54,10 +66,10 @@ interface AppContextType {
   isAuthInitializing: boolean;
   isPasswordRecovery: boolean;
   setIsPasswordRecovery: (open: boolean) => void;
-  completeAuthentication: (user: User, isNewUser?: boolean) => void;
+  completeAuthentication: (user: User, onboardingComplete: boolean, destination?: string) => void;
   completeSupabaseLogin: (sessionUser: import('@supabase/supabase-js').User) => Promise<void>;
   completeSupabaseRegistration: (sessionUser: import('@supabase/supabase-js').User) => Promise<void>;
-  completeOnboarding: () => void;
+  completeOnboarding: () => Promise<{ success: boolean; error?: string }>;
   isOnboardingComplete: (userId?: string) => boolean;
   logout: () => Promise<void>;
   activeTab: string;
@@ -141,13 +153,27 @@ interface AppContextType {
   requestMoreVerificationInfo: (id: string, notes: string) => void;
   reports: ReportItem[];
   handleReportAction: (id: string, status: ReportStatus, resolutionAction?: string, note?: string) => void;
-  submitVerificationDoc: (docType: string, docNumber: string, fileName: string) => void;
   submitReport: (reason: any, description: string) => void;
 
   // Farmer Profile Management
   farmerProfile: FarmerProfile | null;
-  saveFarmerProfile: (profileData: FarmDetailsPayload) => Promise<{ success: boolean; error?: string }>;
-  uploadFarmerDocument: (file: File, documentType: string) => Promise<{ success: boolean; error?: string }>;
+  farmerProfileLoadState: FarmerProfileLoadState;
+  farmerProfileLoadError: string | null;
+  retryFarmerProfileLoad: () => Promise<void>;
+  saveFarmerProfile: (profileData: FarmDetailsPayload) => Promise<{ success: boolean; error?: string; warning?: string }>;
+  farmerDocuments: FarmerDocument[];
+  farmerDocumentsLoadState: DocumentLoadState;
+  farmerDocumentsLoadError: string | null;
+  refreshFarmerDocuments: () => Promise<void>;
+  uploadFarmerDocument: (file: File, documentType: string) => Promise<{ success: boolean; error?: string; document?: FarmerDocument }>;
+  replaceFarmerDocument: (documentId: string, file: File) => Promise<{ success: boolean; error?: string; document?: FarmerDocument }>;
+  deleteFarmerDocument: (documentId: string) => Promise<{ success: boolean; error?: string }>;
+  getFarmerDocumentSignedUrl: (storagePath: string) => Promise<string | null>;
+  documentVerificationRequests: VerificationRequest[];
+  documentVerificationLoadState: DocumentLoadState;
+  documentVerificationLoadError: string | null;
+  refreshDocumentVerificationRequests: () => Promise<void>;
+  reviewFarmerDocument: (documentId: string, status: 'approved' | 'rejected' | 'pending', notes?: string) => Promise<{ success: boolean; error?: string }>;
 
   // Admin Moderation
   moderateOpportunity: (oppId: string, status: OpportunityModerationStatus, notes?: string) => void;
@@ -199,7 +225,7 @@ const GUEST_USER: User = {
   role: 'farmer',
   country: 'Zimbabwe',
   city: 'Zimbabwe',
-  avatar: '/images/zimbabwe/farm-landscape.svg',
+  avatar: '/images/demo/farms/zimbabwe-maize-irrigation-hero.webp',
 };
 
 type SupabaseProfile = {
@@ -220,7 +246,125 @@ type FarmDetailsPayload = Omit<FarmerProfile, 'userId'> & {
   purpose: string;
 };
 
-const DEFAULT_GROUP_PROJECT_IMAGE = 'https://images.unsplash.com/photo-1501004318641-b39e6451bec6?w=1200&auto=format&fit=crop&q=80';
+type FarmerProfileLoadState = 'idle' | 'loading' | 'loaded' | 'not_found' | 'inconsistent' | 'error';
+type DocumentLoadState = 'idle' | 'loading' | 'loaded' | 'error';
+
+type FarmProfileLoadResult = {
+  profile: FarmerProfile | null;
+  error?: string;
+  inconsistent?: boolean;
+  cancelled?: boolean;
+};
+
+const FARM_PROFILE_LOAD_ERROR = 'We could not load your saved farm details. Your farm has not been treated as missing. Please check your connection and try again.';
+const FARM_PROFILE_SAVE_ERROR = 'We could not save your farm details. Please check your connection and try again.';
+const FARM_PROFILE_CONFIRM_ERROR = 'Farm details were saved, but we could not confirm your onboarding status. Please try again.';
+const FARM_PROFILE_INCONSISTENT_MESSAGE = 'Your account is marked as having completed farm registration, but no saved farm record was returned. This is a data consistency issue, not a new registration. Your account has not been reset. Please retry or contact Mundivo support.';
+const FARM_PROFILE_SESSION_ONLY_WARNING = 'Farm details were saved, but land-tenure and financing terms could not be stored because the farms table does not yet have columns for them. Those values are kept for this session only and must be re-entered after reloading.';
+
+// Account-specific browser state must not survive a sign-out or an account
+// switch on a shared device.
+const ACCOUNT_SCOPED_STORAGE_KEYS = [
+  'farmvest_messages',
+  'farmvest_pledges',
+  'farmvest_inquiries',
+  'farmvest_group_project_commitments',
+  'farmvest_verifications',
+  'farmvest_reports',
+  'farmvest_audit_logs',
+  'farmvest_matches',
+  'farmvest_notifications',
+  'farmvest_onboarding_status',
+];
+
+const INITIAL_AI_MESSAGES: FarmAIChatMessage[] = [
+  {
+    id: 'ai_welcome',
+    sender: 'ai',
+    text: `Hello! I am **Farm AI**, your intelligent agricultural advisor for Zimbabwean and African farming operations.\n\nI can assist you with:\n- **Crop Agronomy & Fertilizer Schedules** (Maize, Wheat, Soybeans, Veggies)\n- **Pest & Disease Diagnosis** (Fall armyworm, blight, chlorosis)\n- **Livestock Health & Feed Formulation** (Cattle, Broilers, Layers, Goats)\n- **Solar Drip Irrigation & Soil pH Correction**\n- **Agri-Business Financial Planning & Cost of Production**\n\n*What would you like to ask or inspect today?*`,
+    timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+  },
+];
+
+function optionalNumber(value: unknown): number | undefined {
+  if (value === null || value === undefined || value === '') return undefined;
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : undefined;
+}
+
+function readCachedJson<T>(key: string, fallback: T): T {
+  const saved = localStorage.getItem(key);
+  if (!saved) return fallback;
+  try {
+    const parsed = JSON.parse(saved) as unknown;
+    if (parsed === null) return fallback;
+    if (Array.isArray(fallback) && !Array.isArray(parsed)) return fallback;
+    if (
+      !Array.isArray(fallback)
+      && typeof fallback === 'object'
+      && fallback !== null
+      && (typeof parsed !== 'object' || Array.isArray(parsed))
+    ) {
+      return fallback;
+    }
+    return parsed as T;
+  } catch (error) {
+    console.warn(`Ignoring malformed cached state for ${key}:`, error);
+    return fallback;
+  }
+}
+
+function writeCachedJson(key: string, value: unknown): void {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch (error) {
+    // Quota exhaustion or blocked storage must not crash the application
+    // shell. The in-memory state remains usable for this session.
+    console.warn(`Unable to cache ${key} in localStorage:`, error);
+  }
+}
+
+function createInitialAiMessages(): FarmAIChatMessage[] {
+  return INITIAL_AI_MESSAGES.map((message) => ({ ...message }));
+}
+
+const DEFAULT_GROUP_PROJECT_IMAGE = '/images/demo/farms/zimbabwe-maize-irrigation-hero.webp';
+
+// A previous release cached demo records before their imagery was bundled.
+// These migrations are intentionally restricted to fixture IDs *and* their
+// fixture owner IDs, so genuine accounts and uploaded profile photos remain
+// unchanged.
+const DEMO_USER_BY_ID = new Map(DEMO_USERS.map((user) => [user.id, user]));
+const DEMO_INVESTOR_CARD_BY_ID = new Map(DEMO_INVESTOR_CARDS.map((card) => [card.id, card]));
+const DEMO_OPPORTUNITY_BY_ID = new Map(DEMO_OPPORTUNITIES.map((opportunity) => [opportunity.id, opportunity]));
+
+function refreshCachedDemoUsers(users: User[]): User[] {
+  return users.map((user) => {
+    const demoUser = DEMO_USER_BY_ID.get(user.id);
+    if (!demoUser || user.email !== demoUser.email || user.role !== demoUser.role) return user;
+    return { ...user, avatar: demoUser.avatar };
+  });
+}
+
+function refreshCachedDiscoverCards(cards: InvestorCard[]): InvestorCard[] {
+  return cards.map((card) => {
+    const demoCard = DEMO_INVESTOR_CARD_BY_ID.get(card.id);
+    if (!demoCard || card.userId !== demoCard.userId) return card;
+    return { ...card, avatar: demoCard.avatar };
+  });
+}
+
+function refreshCachedDiscoverOpportunities(opportunities: InvestmentOpportunity[]): InvestmentOpportunity[] {
+  return opportunities.map((opportunity) => {
+    const demoOpportunity = DEMO_OPPORTUNITY_BY_ID.get(opportunity.id);
+    if (!demoOpportunity || opportunity.farmerId !== demoOpportunity.farmerId) return opportunity;
+    return {
+      ...opportunity,
+      farmerAvatar: demoOpportunity.farmerAvatar,
+      images: [...demoOpportunity.images],
+    };
+  });
+}
 
 /**
  * Maps a `group_projects` row from Supabase onto the client-side GroupProject
@@ -272,7 +416,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const saved = localStorage.getItem('farmvest_users_db');
     if (saved) {
       try {
-        return JSON.parse(saved);
+        return refreshCachedDemoUsers(JSON.parse(saved));
       } catch (e) {
         console.warn('Failed parsing users db', e);
       }
@@ -295,68 +439,97 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [isAuthInitializing, setIsAuthInitializing] = useState(true);
   const [isPasswordRecovery, setIsPasswordRecovery] = useState(false);
   const profileSyncs = useRef(new Map<string, Promise<SupabaseProfile>>());
+  const mountedRef = useRef(true);
+  const authGenerationRef = useRef(0);
+  const activeUserIdRef = useRef<string | null>(null);
+  const isAuthenticatedRef = useRef(false);
+  const currentRoleRef = useRef<UserRole>(currentRole);
+  const farmerProfileRef = useRef<FarmerProfile | null>(null);
+  const farmerProfileRequestSeqRef = useRef(0);
+  const authLoadRef = useRef<{ userId: string; generation: number; promise: Promise<void> } | null>(null);
+  const initialSessionHandledRef = useRef(false);
+  const farmSaveInFlightRef = useRef(false);
+  const retryProfileInFlightRef = useRef(false);
+  const documentUploadInFlightRef = useRef(false);
+  const documentReplaceInFlightRef = useRef(false);
+  const documentDeleteInFlightRef = useRef(false);
+  const adminDocumentsInFlightRef = useRef(false);
+  const adminDocumentReviewInFlightRef = useRef(false);
   const [activeTab, setActiveTab] = useState<string>('home');
   const [adminActiveSection, setAdminActiveSection] = useState<string>('dashboard');
   const [farmerProfile, setFarmerProfile] = useState<FarmerProfile | null>(null);
-  const [onboardingStatus, setOnboardingStatus] = useState<Record<string, boolean>>(() => {
-    const saved = localStorage.getItem('farmvest_onboarding_status');
-    return saved ? JSON.parse(saved) : Object.fromEntries(DEMO_USERS.map((user) => [user.id, true]));
-  });
+  const [farmerProfileLoadState, setFarmerProfileLoadState] = useState<FarmerProfileLoadState>('idle');
+  const [farmerProfileLoadError, setFarmerProfileLoadError] = useState<string | null>(null);
+  const [farmerDocuments, setFarmerDocuments] = useState<FarmerDocument[]>([]);
+  const [farmerDocumentsLoadState, setFarmerDocumentsLoadState] = useState<DocumentLoadState>('idle');
+  const [farmerDocumentsLoadError, setFarmerDocumentsLoadError] = useState<string | null>(null);
+  const [documentVerificationRequests, setDocumentVerificationRequests] = useState<VerificationRequest[]>([]);
+  const [documentVerificationLoadState, setDocumentVerificationLoadState] = useState<DocumentLoadState>('idle');
+  const [documentVerificationLoadError, setDocumentVerificationLoadError] = useState<string | null>(null);
+  const [onboardingStatus, setOnboardingStatus] = useState<Record<string, boolean>>(() =>
+    readCachedJson('farmvest_onboarding_status', Object.fromEntries(DEMO_USERS.map((user) => [user.id, true]))),
+  );
   
   const [opportunities, setOpportunities] = useState<InvestmentOpportunity[]>(() => {
     const saved = localStorage.getItem('farmvest_opportunities');
-    return saved ? JSON.parse(saved) : DEMO_OPPORTUNITIES;
+    if (!saved) return DEMO_OPPORTUNITIES;
+    try {
+      return refreshCachedDiscoverOpportunities(JSON.parse(saved));
+    } catch (error) {
+      console.warn('Failed parsing cached opportunities', error);
+      return DEMO_OPPORTUNITIES;
+    }
   });
 
   const [activeSwipeIndex, setActiveSwipeIndex] = useState<number>(0);
   const [investorCards, setInvestorCards] = useState<InvestorCard[]>(() => {
     const saved = localStorage.getItem('farmvest_investor_cards');
-    return saved ? JSON.parse(saved) : DEMO_INVESTOR_CARDS;
+    if (!saved) return DEMO_INVESTOR_CARDS;
+    try {
+      return refreshCachedDiscoverCards(JSON.parse(saved));
+    } catch (error) {
+      console.warn('Failed parsing cached investor cards', error);
+      return DEMO_INVESTOR_CARDS;
+    }
   });
   const [activeInvestorSwipeIndex, setActiveInvestorSwipeIndex] = useState<number>(0);
   const [selectedInvestor, setSelectedInvestor] = useState<InvestorCard | null>(null);
 
-  const [matches, setMatches] = useState<Match[]>(() => {
-    const saved = localStorage.getItem('farmvest_matches');
-    return saved ? JSON.parse(saved) : DEMO_MATCHES;
-  });
+  const [matches, setMatches] = useState<Match[]>(() =>
+    readCachedJson('farmvest_matches', DEMO_MATCHES),
+  );
 
   const [currentMatchModal, setCurrentMatchModal] = useState<Match | null>(null);
   const [selectedOpportunity, setSelectedOpportunity] = useState<InvestmentOpportunity | null>(null);
   const [selectedGroupProject, setSelectedGroupProject] = useState<GroupProject | null>(null);
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
-  const [groupProjects, setGroupProjects] = useState<GroupProject[]>(() => {
-    const saved = localStorage.getItem('farmvest_group_projects');
-    return saved ? JSON.parse(saved) : DEMO_GROUP_PROJECTS;
-  });
-  const [groupProjectCommitments, setGroupProjectCommitments] = useState<GroupProjectCommitment[]>(() => {
-    const saved = localStorage.getItem('farmvest_group_project_commitments');
-    return saved ? JSON.parse(saved) : DEMO_GROUP_PROJECT_COMMITMENTS;
-  });
+  const [groupProjects, setGroupProjects] = useState<GroupProject[]>(() =>
+    readCachedJson('farmvest_group_projects', DEMO_GROUP_PROJECTS),
+  );
+  const [groupProjectCommitments, setGroupProjectCommitments] = useState<GroupProjectCommitment[]>(() =>
+    readCachedJson('farmvest_group_project_commitments', DEMO_GROUP_PROJECT_COMMITMENTS),
+  );
   const [isProductUploadOpen, setIsProductUploadOpen] = useState(false);
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
   const [isReportModalOpen, setIsReportModalOpen] = useState(false);
   const [reportTarget, setReportTarget] = useState<{ type: 'product' | 'opportunity' | 'user'; id: string; name: string } | null>(null);
   const [isPledgeModalOpen, setIsPledgeModalOpen] = useState(false);
 
-  const [products, setProducts] = useState<Product[]>(() => {
-    const saved = localStorage.getItem('farmvest_products');
-    return saved ? JSON.parse(saved) : DEMO_PRODUCTS;
-  });
+  const [products, setProducts] = useState<Product[]>(() =>
+    readCachedJson('farmvest_products', DEMO_PRODUCTS),
+  );
 
-  const [inquiries, setInquiries] = useState<ProductInquiry[]>(() => {
-    const saved = localStorage.getItem('farmvest_inquiries');
-    return saved ? JSON.parse(saved) : [];
-  });
+  const [inquiries, setInquiries] = useState<ProductInquiry[]>(() =>
+    readCachedJson('farmvest_inquiries', [] as ProductInquiry[]),
+  );
 
-  const [pledges, setPledges] = useState<InvestmentPledge[]>(() => {
-    const saved = localStorage.getItem('farmvest_pledges');
-    return saved ? JSON.parse(saved) : [
+  const [pledges, setPledges] = useState<InvestmentPledge[]>(() =>
+    readCachedJson<InvestmentPledge[]>('farmvest_pledges', [
       {
         id: 'pledge_init_1',
         investorId: 'user_investor_1',
         investorName: 'Simba Makoni',
-        investorAvatar: 'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?w=300&auto=format&fit=crop&q=80',
+        investorAvatar: '/images/demo/people/zimbabwean-agribusiness-investor.webp',
         opportunityId: 'opp_1',
         farmName: 'Green Valley Commercial Farm',
         amount: 5000,
@@ -366,45 +539,57 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         status: 'pledged',
         pledgeDate: '2024-10-22',
         notes: 'Targeting Summer Maize input financing round.',
-      }
-    ];
-  });
+      },
+    ]),
+  );
 
-  const [messages, setMessages] = useState<Record<string, Message[]>>(() => {
-    const saved = localStorage.getItem('farmvest_messages');
-    return saved ? JSON.parse(saved) : DEMO_MESSAGES;
-  });
+  const [messages, setMessages] = useState<Record<string, Message[]>>(() =>
+    readCachedJson('farmvest_messages', DEMO_MESSAGES),
+  );
 
   const [activeThreadId, setActiveThreadId] = useState<string | null>('match_1');
 
-  const [notifications, setNotifications] = useState<Notification[]>(() => {
-    const saved = localStorage.getItem('farmvest_notifications');
-    return saved ? JSON.parse(saved) : DEMO_NOTIFICATIONS;
-  });
+  const [notifications, setNotifications] = useState<Notification[]>(() =>
+    readCachedJson('farmvest_notifications', DEMO_NOTIFICATIONS),
+  );
 
-  const [verificationRequests, setVerificationRequests] = useState<VerificationRequest[]>(() => {
-    const saved = localStorage.getItem('farmvest_verifications');
-    return saved ? JSON.parse(saved) : DEMO_VERIFICATION_REQUESTS;
-  });
+  const [verificationRequests, setVerificationRequests] = useState<VerificationRequest[]>(() =>
+    readCachedJson('farmvest_verifications', DEMO_VERIFICATION_REQUESTS),
+  );
 
-  const [reports, setReports] = useState<ReportItem[]>(() => {
-    const saved = localStorage.getItem('farmvest_reports');
-    return saved ? JSON.parse(saved) : DEMO_REPORTS;
-  });
+  const [reports, setReports] = useState<ReportItem[]>(() =>
+    readCachedJson('farmvest_reports', DEMO_REPORTS),
+  );
 
-  const [auditLogs, setAuditLogs] = useState<AuditLog[]>(() => {
-    const saved = localStorage.getItem('farmvest_audit_logs');
-    return saved ? JSON.parse(saved) : DEMO_AUDIT_LOGS;
-  });
+  const [auditLogs, setAuditLogs] = useState<AuditLog[]>(() =>
+    readCachedJson('farmvest_audit_logs', DEMO_AUDIT_LOGS),
+  );
 
-  const [announcements, setAnnouncements] = useState<AdminAnnouncement[]>(() => {
-    const saved = localStorage.getItem('farmvest_announcements');
-    return saved ? JSON.parse(saved) : DEMO_ANNOUNCEMENTS;
-  });
+  const [announcements, setAnnouncements] = useState<AdminAnnouncement[]>(() =>
+    readCachedJson('farmvest_announcements', DEMO_ANNOUNCEMENTS),
+  );
 
   const [platformSettings, setPlatformSettings] = useState<AdminPlatformSettings>(() => {
     const saved = localStorage.getItem('farmvest_settings');
-    return saved ? JSON.parse(saved) : DEFAULT_PLATFORM_SETTINGS;
+    if (!saved) return DEFAULT_PLATFORM_SETTINGS;
+    try {
+      const parsed = JSON.parse(saved) as Partial<AdminPlatformSettings>;
+      // Merge defaults so settings saved by an older release cannot leave
+      // required arrays or fields undefined and crash the admin screen.
+      const merged = { ...DEFAULT_PLATFORM_SETTINGS, ...parsed };
+      return {
+        ...merged,
+        marketplaceCategories: Array.isArray(merged.marketplaceCategories)
+          ? merged.marketplaceCategories
+          : DEFAULT_PLATFORM_SETTINGS.marketplaceCategories,
+        supportedProvinces: Array.isArray(merged.supportedProvinces)
+          ? merged.supportedProvinces
+          : DEFAULT_PLATFORM_SETTINGS.supportedProvinces,
+      };
+    } catch (error) {
+      console.warn('Ignoring malformed cached platform settings:', error);
+      return DEFAULT_PLATFORM_SETTINGS;
+    }
   });
 
   const [farmAiMetrics] = useState<FarmAiMetric>(DEMO_FARM_AI_METRICS);
@@ -418,14 +603,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   });
 
   // Farm AI State
-  const [aiMessages, setAiMessages] = useState<FarmAIChatMessage[]>([
-    {
-      id: 'ai_welcome',
-      sender: 'ai',
-      text: `Hello! I am **Farm AI**, your intelligent agricultural advisor for Zimbabwean and African farming operations.\n\nI can assist you with:\n- **Crop Agronomy & Fertilizer Schedules** (Maize, Wheat, Soybeans, Veggies)\n- **Pest & Disease Diagnosis** (Fall armyworm, blight, chlorosis)\n- **Livestock Health & Feed Formulation** (Cattle, Broilers, Layers, Goats)\n- **Solar Drip Irrigation & Soil pH Correction**\n- **Agri-Business Financial Planning & Cost of Production**\n\n*What would you like to ask or inspect today?*`,
-      timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-    },
-  ]);
+  const [aiMessages, setAiMessages] = useState<FarmAIChatMessage[]>(createInitialAiMessages);
   const [isAiLoading, setIsAiLoading] = useState(false);
 
   // Toast handler
@@ -434,6 +612,174 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const showToast = (message: string, type: 'success' | 'info' | 'warning' | 'error' = 'success') => {
     setToast({ message, type });
     setTimeout(() => setToast(null), 3500);
+  };
+
+  const updateFarmerProfile = (profile: FarmerProfile | null) => {
+    farmerProfileRef.current = profile;
+    setFarmerProfile(profile);
+  };
+
+  const mapFarmRowToProfile = (
+    farm: Record<string, unknown>,
+    userId: string,
+    documents: FarmerDocument[] = [],
+  ): FarmerProfile => ({
+    userId,
+    farmId: farm.id ? String(farm.id) : undefined,
+    farmName: String(farm.farm_name || ''),
+    location: String(farm.location || ''),
+    province: String(farm.province || ''),
+    farmSizeHa: Number(farm.farm_size_hectares || 0),
+    // The tenure/financing columns do not exist on the current farms table.
+    // Do not invent values that the database never returned.
+    landTenure: typeof farm.land_tenure === 'string' && farm.land_tenure ? farm.land_tenure : undefined,
+    leaseNumber: typeof farm.lease_number === 'string' && farm.lease_number ? farm.lease_number : undefined,
+    crops: Array.isArray(farm.crops) ? farm.crops as string[] : [],
+    fundingRequired: optionalNumber(farm.funding_required),
+    projectedReturnPercent: optionalNumber(farm.projected_return_percent),
+    expectedDurationMonths: optionalNumber(farm.expected_duration_months),
+    purpose: String(farm.description || ''),
+    experienceYears: 0,
+    farmingType: String(farm.farm_type || 'Commercial') as FarmerProfile['farmingType'],
+    livestock: Array.isArray(farm.livestock) ? farm.livestock as string[] : [],
+    description: String(farm.description || ''),
+    uniqueFeatures: [],
+    images: [],
+    documents,
+    totalRaised: 0,
+    activeOpportunitiesCount: 0,
+  });
+
+  const loadFarmerProfileForUser = async (
+    userId: string,
+    authGeneration: number,
+    options: { onboardingComplete?: boolean } = {},
+  ): Promise<FarmProfileLoadResult> => {
+    const requestId = ++farmerProfileRequestSeqRef.current;
+    const isCurrentRequest = () => mountedRef.current
+      && authGenerationRef.current === authGeneration
+      && activeUserIdRef.current === userId
+      && farmerProfileRequestSeqRef.current === requestId;
+
+    if (!isCurrentRequest()) return { profile: null, cancelled: true };
+
+    setFarmerProfileLoadState('loading');
+    setFarmerProfileLoadError(null);
+
+    try {
+      const { data: farm, error } = await supabase
+        .from('farms')
+        .select('*')
+        .eq('farmer_id', userId)
+        // `id` is a stable tie-breaker when two rows share a timestamp.
+        .order('created_at', { ascending: false })
+        .order('id', { ascending: false })
+        .limit(1)
+        .maybeSingle();
+
+      if (!isCurrentRequest()) return { profile: null, cancelled: true };
+
+      if (error) {
+        console.error('Supabase farm lookup failed:', {
+          userId,
+          code: error.code,
+          message: error.message,
+          details: error.details,
+          hint: error.hint,
+        });
+        setFarmerProfileLoadState('error');
+        setFarmerProfileLoadError(FARM_PROFILE_LOAD_ERROR);
+        return { profile: null, error: FARM_PROFILE_LOAD_ERROR };
+      }
+
+      if (!farm) {
+        updateFarmerProfile(null);
+        setFarmerDocuments([]);
+        setFarmerDocumentsLoadState('loaded');
+        setFarmerDocumentsLoadError(null);
+        if (options.onboardingComplete) {
+          setFarmerProfileLoadState('inconsistent');
+          setFarmerProfileLoadError(FARM_PROFILE_INCONSISTENT_MESSAGE);
+          return { profile: null, inconsistent: true };
+        }
+        setFarmerProfileLoadState('not_found');
+        return { profile: null };
+      }
+
+      // Documents are fetched separately so a document-table/RLS problem does
+      // not turn an existing farm into a missing farm. The dashboard exposes
+      // the document error without treating the farm as absent.
+      let documents: FarmerDocument[] = [];
+      let documentLoadError: string | null = null;
+      setFarmerDocumentsLoadState('loading');
+      setFarmerDocumentsLoadError(null);
+      try {
+        documents = await listFarmerDocuments(userId);
+      } catch (documentError) {
+        documentLoadError = documentError instanceof Error
+          ? documentError.message
+          : 'We could not load your uploaded documents. Please retry.';
+        console.error('Unable to load farmer documents:', documentError);
+      }
+
+      if (!isCurrentRequest()) return { profile: null, cancelled: true };
+
+      if (documentLoadError) {
+        setFarmerDocumentsLoadState('error');
+        setFarmerDocumentsLoadError(documentLoadError);
+      } else {
+        setFarmerDocuments(documents);
+        setFarmerDocumentsLoadState('loaded');
+        setFarmerDocumentsLoadError(null);
+      }
+
+      const profile = mapFarmRowToProfile(farm as Record<string, unknown>, userId, documents);
+      updateFarmerProfile(profile);
+      setFarmerProfileLoadState('loaded');
+      setFarmerProfileLoadError(null);
+      return { profile };
+    } catch (error) {
+      console.error('Unexpected farm lookup failure:', error);
+      if (!isCurrentRequest()) return { profile: null, cancelled: true };
+      // Network/client exceptions are also a retrieval failure, not evidence
+      // that the farmer has no farm. Keep the existing profile (if any) and let
+      // the user retry from the dashboard.
+      setFarmerProfileLoadState('error');
+      setFarmerProfileLoadError(FARM_PROFILE_LOAD_ERROR);
+      return { profile: null, error: FARM_PROFILE_LOAD_ERROR };
+    }
+  };
+
+  const persistOnboardingCompletion = async (userId: string): Promise<{ success: boolean; error?: string }> => {
+    try {
+      const { data, error } = await supabase
+        .from('profiles')
+        .update({ onboarding_completed: true })
+        .eq('id', userId)
+        .select('id')
+        .maybeSingle();
+
+      if (error || !data) {
+        console.error('Supabase onboarding status update failed:', {
+          userId,
+          code: error?.code,
+          message: error?.message,
+          details: error?.details,
+          hint: error?.hint,
+          returnedRow: Boolean(data),
+        });
+        return { success: false, error: FARM_PROFILE_CONFIRM_ERROR };
+      }
+
+      // Do not let an old account's request update the new account's view.
+      if (activeUserIdRef.current === userId) {
+        setOnboardingStatus((previous) => ({ ...previous, [userId]: true }));
+      }
+      return { success: true };
+    } catch (error) {
+      console.error('Unexpected onboarding status update failure:', error);
+      return { success: false, error: FARM_PROFILE_CONFIRM_ERROR };
+    }
   };
 
   // Gate a write/action for visitors: open the sign-in modal instead of silently
@@ -451,15 +797,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       ? 'investor'
       : requestedRole === 'farmer'
         ? 'farmer'
-        : currentRole === 'investor' || currentRole === 'farmer'
-          ? currentRole
+        : currentRoleRef.current === 'investor' || currentRoleRef.current === 'farmer'
+          ? currentRoleRef.current
           : 'farmer';
     const metadataFirstName = String(sessionUser.user_metadata?.first_name || '').trim();
     const metadataLastName = String(sessionUser.user_metadata?.last_name || '').trim();
     const metadataFullName = String(sessionUser.user_metadata?.full_name || '').trim();
     const emailLocalPart = (sessionUser.email || '').split('@')[0].replace(/[._-]+/g, ' ').trim();
     const fullNameParts = metadataFullName.split(/\s+/).filter(Boolean);
-    const firstName = (metadataFirstName || fullNameParts[0] || emailLocalPart || 'Farnivo').trim();
+    const firstName = (metadataFirstName || fullNameParts[0] || emailLocalPart || 'Mundivo').trim();
     const lastName = (
       metadataLastName ||
       fullNameParts.slice(1).join(' ') ||
@@ -535,44 +881,209 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return sync;
   };
 
-  const loadSupabaseUser = async (sessionUser: import('@supabase/supabase-js').User, isNewUser = false) => {
+  const resetGuestIdentity = () => {
+    isAuthenticatedRef.current = false;
+    farmerProfileRequestSeqRef.current += 1;
+    updateFarmerProfile(null);
+    setFarmerProfileLoadState('idle');
+    setFarmerProfileLoadError(null);
+    setFarmerDocuments([]);
+    setFarmerDocumentsLoadState('idle');
+    setFarmerDocumentsLoadError(null);
+    setDocumentVerificationRequests([]);
+    setDocumentVerificationLoadState('idle');
+    setDocumentVerificationLoadError(null);
+    setCurrentUser(GUEST_USER);
+    setCurrentRole('farmer');
+    currentRoleRef.current = 'farmer';
+    setIsAuthenticated(false);
+    setActiveTab('home');
+  };
+
+  const resetAccountScopedState = () => {
+    retryProfileInFlightRef.current = false;
+    farmSaveInFlightRef.current = false;
+    documentUploadInFlightRef.current = false;
+    documentReplaceInFlightRef.current = false;
+    documentDeleteInFlightRef.current = false;
+    adminDocumentsInFlightRef.current = false;
+    adminDocumentReviewInFlightRef.current = false;
+    profileSyncs.current.clear();
+    authLoadRef.current = null;
+
+    resetGuestIdentity();
+    setOnboardingStatus({});
+
+    setMatches([]);
+    setMessages({});
+    setNotifications([]);
+    setPledges([]);
+    setInquiries([]);
+    setGroupProjectCommitments([]);
+    setVerificationRequests([]);
+    setReports([]);
+    setAuditLogs([]);
+    setCurrentMatchModal(null);
+    setSelectedOpportunity(null);
+    setSelectedGroupProject(null);
+    setSelectedProduct(null);
+    setSelectedInvestor(null);
+    setIsProductUploadOpen(false);
+    setIsPledgeModalOpen(false);
+    setIsReportModalOpen(false);
+    setReportTarget(null);
+    setActiveSwipeIndex(0);
+    setActiveInvestorSwipeIndex(0);
+    setActiveThreadId(null);
+    setAiMessages(createInitialAiMessages());
+    setIsAiLoading(false);
+
+    ACCOUNT_SCOPED_STORAGE_KEYS.forEach((key) => localStorage.removeItem(key));
+  };
+
+  const endAuthenticatedSession = () => {
+    authGenerationRef.current += 1;
+    activeUserIdRef.current = null;
+    resetAccountScopedState();
+  };
+
+  const loadSupabaseUser = async (
+    sessionUser: import('@supabase/supabase-js').User,
+    authGeneration: number,
+  ) => {
+    const isCurrentAuthRequest = () => mountedRef.current
+      && authGenerationRef.current === authGeneration
+      && activeUserIdRef.current === sessionUser.id;
+
     const profile = await ensureSupabaseProfile(sessionUser);
+    if (!isCurrentAuthRequest()) return;
+
+    // Suspension is stored in `profiles`, not in Supabase Auth. Block the
+    // application shell here and clear the local session so a suspended user
+    // cannot continue using an already-issued browser session.
+    if (profile.is_active === false) {
+      showToast('This account is suspended. Please contact Mundivo support.', 'error');
+      await supabase.auth.signOut({ scope: 'local' }).catch(() => undefined);
+      endAuthenticatedSession();
+      return;
+    }
 
     const role: UserRole = profile.role === 'admin' || profile.role === 'investor' || profile.role === 'buyer'
       ? profile.role
       : 'farmer';
-    const name = [profile.first_name, profile.last_name].filter(Boolean).join(' ') || sessionUser.user_metadata?.name || sessionUser.email || 'Farnivo user';
+    const metadata = sessionUser.user_metadata || {};
+    const name = String(metadata.full_name || metadata.name || '').trim()
+      || [profile.first_name, profile.last_name].filter(Boolean).join(' ')
+      || sessionUser.email
+      || 'Mundivo user';
     const user: User = {
       id: sessionUser.id,
       name,
       email: sessionUser.email || '',
-      phone: '',
+      phone: String(metadata.phone || ''),
       role,
       country: 'Zimbabwe',
-      city: 'Zimbabwe',
+      city: String(metadata.city || 'Zimbabwe'),
       avatar: `https://ui-avatars.com/api/?name=${encodeURIComponent(name)}&background=1B4332&color=fff&bold=true`,
-      bio: role === 'farmer' ? 'Zimbabwean farmer on Farnivo.' : 'Investor supporting Zimbabwean agriculture.',
+      bio: String(metadata.bio || (role === 'farmer' ? 'Zimbabwean farmer on Mundivo.' : 'Investor supporting Zimbabwean agriculture.')),
       verified: false,
       verificationStatus: 'pending',
-      status: profile.is_active === false ? 'suspended' : 'active',
-      accountStatus: profile.is_active === false ? 'suspended' : 'active',
+      status: 'active',
+      accountStatus: 'active',
       createdAt: sessionUser.created_at,
     };
-    setOnboardingStatus((previous) => ({ ...previous, [user.id]: Boolean(profile.onboarding_completed) }));
-    completeAuthentication(user, isNewUser || !profile.onboarding_completed);
+    let onboardingComplete = Boolean(profile.onboarding_completed);
+    let destination: string | undefined;
+
+    if (role === 'farmer') {
+      const farmResult = await loadFarmerProfileForUser(user.id, authGeneration, { onboardingComplete });
+      if (!isCurrentAuthRequest() || farmResult.cancelled) return;
+
+      if (farmResult.error) {
+        // A failed request is not evidence that this farmer has no farm. Keep
+        // the farmer in a recoverable dashboard state instead of re-onboarding.
+        destination = 'farmer-dashboard';
+      } else if (farmResult.profile) {
+        if (!onboardingComplete) {
+          const completion = await persistOnboardingCompletion(user.id);
+          if (!isCurrentAuthRequest()) return;
+          if (!completion.success) {
+            console.warn('Unable to reconcile farmer onboarding status:', completion.error);
+          } else {
+            onboardingComplete = true;
+          }
+        }
+        destination = 'farmer-dashboard';
+      } else if (farmResult.inconsistent || onboardingComplete) {
+        // The profile says registration is complete but the farm is absent.
+        // Surface a recoverable inconsistency instead of silently treating
+        // this farmer as new and asking them to register again.
+        destination = 'farmer-dashboard';
+      } else {
+        destination = 'onboarding-farmer';
+      }
+    }
+
+    if (!isCurrentAuthRequest()) return;
+
+    // The value read from Supabase is authoritative for this session. This
+    // avoids routing from a stale localStorage/React state value on new devices.
+    setOnboardingStatus((previous) => ({ ...previous, [user.id]: onboardingComplete }));
+    completeAuthentication(user, onboardingComplete, destination);
+  };
+
+  const beginAuthLoad = (sessionUser: import('@supabase/supabase-js').User): Promise<void> => {
+    if (!mountedRef.current) return Promise.resolve();
+    const userId = sessionUser.id;
+
+    // SIGNED_IN can also fire when a tab regains focus. If this is the same
+    // completed account, do not repeat the profile/farm routing flow.
+    if (activeUserIdRef.current === userId && isAuthenticatedRef.current) {
+      return Promise.resolve();
+    }
+
+    const inFlight = authLoadRef.current;
+    if (inFlight && inFlight.userId === userId && inFlight.generation === authGenerationRef.current) {
+      return inFlight.promise;
+    }
+
+    if (activeUserIdRef.current !== userId) {
+      authGenerationRef.current += 1;
+      activeUserIdRef.current = userId;
+      resetAccountScopedState();
+      activeUserIdRef.current = userId;
+    }
+
+    const generation = authGenerationRef.current;
+    const promise = loadSupabaseUser(sessionUser, generation)
+      .catch((error) => {
+        if (authGenerationRef.current === generation) {
+          console.warn('Unable to synchronize Supabase user:', error);
+          isAuthenticatedRef.current = false;
+          showToast('We could not verify your account profile. Your account has not been treated as missing data. Please refresh or try signing in again.', 'error');
+        }
+      })
+      .finally(() => {
+        if (authLoadRef.current?.promise === promise) authLoadRef.current = null;
+      });
+
+    authLoadRef.current = { userId, generation, promise };
+    return promise;
   };
 
   const completeSupabaseRegistration = async (sessionUser: import('@supabase/supabase-js').User) => {
-    await loadSupabaseUser(sessionUser, true);
+    await beginAuthLoad(sessionUser);
   };
 
   const completeSupabaseLogin = async (sessionUser: import('@supabase/supabase-js').User) => {
-    await loadSupabaseUser(sessionUser);
+    await beginAuthLoad(sessionUser);
   };
 
   // Restore the Supabase-managed session; credentials and tokens are never handled by the app.
   useEffect(() => {
     let active = true;
+    mountedRef.current = true;
+    initialSessionHandledRef.current = false;
 
     // Password-recovery links land here as /?code=...&type=recovery. supabase-js
     // strips the one-time `code` after exchanging it but keeps `type=recovery`,
@@ -588,39 +1099,79 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
     }
 
-    const syncSession = async (session: import('@supabase/supabase-js').Session | null) => {
-      if (!active) return;
-      if (!session) {
-        setCurrentUser(GUEST_USER);
-        setCurrentRole('farmer');
-        setIsAuthenticated(false);
-        setFarmerProfile(null);
-        return;
-      }
-      await loadSupabaseUser(session.user);
-    };
     const { data: listener } = supabase.auth.onAuthStateChange((event, session) => {
-      // INITIAL_SESSION also covers the session Supabase creates after an
-      // email-confirmation redirect, before the app has rendered its routes.
+      if (!active) return;
+
       if (event === 'PASSWORD_RECOVERY') {
         setIsPasswordRecovery(true);
         setIsAuthModalOpen(true);
       }
-      if (event === 'SIGNED_OUT' || event === 'INITIAL_SESSION' || session) {
+
+      // Token refreshes do not change the account. Full routing on every
+      // refresh would make the app compete with the auth client.
+      if (event === 'TOKEN_REFRESHED' || event === 'USER_UPDATED') return;
+
+      if (event === 'SIGNED_OUT') {
+        const generationAtSignOut = authGenerationRef.current;
         setTimeout(() => {
-          void syncSession(session).catch((error) => console.warn('Unable to synchronize Supabase session:', error));
+          // If a newer account sign-in has already started, it wins.
+          if (active && authGenerationRef.current === generationAtSignOut) endAuthenticatedSession();
+        }, 0);
+        return;
+      }
+
+      if (event === 'INITIAL_SESSION') {
+        // This is the single authoritative initial restoration path. Calling
+        // getSession() as well would duplicate the same profile/farm requests.
+        if (initialSessionHandledRef.current) return;
+        initialSessionHandledRef.current = true;
+        setTimeout(() => {
+          if (!active) return;
+          const restore = session
+            ? beginAuthLoad(session.user)
+            : Promise.resolve().then(() => {
+                // A newer SIGNED_IN restore may already be in flight. Do not
+                // let the initial null snapshot clobber it.
+                if (authLoadRef.current) return;
+                // A fresh page load with no session should not wipe unrelated
+                // cached/demo content. A real sign-out or account switch does.
+                if (activeUserIdRef.current || isAuthenticatedRef.current) {
+                  endAuthenticatedSession();
+                } else {
+                  resetGuestIdentity();
+                }
+              });
+          void restore
+            .catch((error) => console.warn('Unable to restore Supabase session:', error))
+            .finally(() => { if (active) setIsAuthInitializing(false); });
+        }, 0);
+        return;
+      }
+
+      if (event === 'SIGNED_IN' && session) {
+        setTimeout(() => {
+          if (!active) return;
+          void beginAuthLoad(session.user)
+            .catch((error) => console.warn('Unable to synchronize Supabase session:', error));
         }, 0);
       }
     });
-    const restoreSession = async () => {
-      const { data, error } = await supabase.auth.getSession();
-      if (error) throw error;
-      await syncSession(data.session);
+
+    return () => {
+      active = false;
+      authGenerationRef.current += 1;
+      mountedRef.current = false;
+      listener.subscription.unsubscribe();
     };
-    void restoreSession().catch((error) => console.warn('Unable to restore Supabase session:', error))
-      .finally(() => { if (active) setIsAuthInitializing(false); });
-    return () => { active = false; listener.subscription.unsubscribe(); };
   }, []);
+
+  useEffect(() => {
+    currentRoleRef.current = currentRole;
+  }, [currentRole]);
+
+  useEffect(() => {
+    isAuthenticatedRef.current = isAuthenticated;
+  }, [isAuthenticated]);
 
   useEffect(() => {
     if (!isAuthenticated || !currentUser.id || currentUser.id === 'guest') return;
@@ -629,6 +1180,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     // see directly from Supabase (RLS constrains the rows per role). The
     // legacy /api/group-projects endpoint does not exist on the static Netlify
     // deployment, so server-based syncing can never run in production.
+    let cancelled = false;
+    const authGeneration = authGenerationRef.current;
+    const userId = currentUser.id;
+
     const syncGroupProjects = async () => {
       try {
         const { data: rows, error } = await supabase
@@ -637,6 +1192,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           .order('created_at', { ascending: false })
           .limit(100);
         if (error) throw error;
+        if (cancelled || authGenerationRef.current !== authGeneration || activeUserIdRef.current !== userId) return;
         if (!rows || rows.length === 0) return;
         const mapped = rows
           .map((row) => mapGroupProjectRow(row as Record<string, unknown>))
@@ -652,132 +1208,162 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           return additions.length > 0 ? [...additions, ...updates] : updates;
         });
       } catch (error) {
-        console.warn('Unable to sync group projects from Supabase:', error);
+        if (!cancelled) console.warn('Unable to sync group projects from Supabase:', error);
       }
     };
 
     void syncGroupProjects();
+    return () => { cancelled = true; };
   }, [isAuthenticated, currentUser.id]);
 
   const isOnboardingComplete = (userId = currentUser.id) =>
     Boolean(onboardingStatus[userId]);
 
-  const completeAuthentication = (user: User, isNewUser = false) => {
-    const status = isNewUser ? false : Boolean(onboardingStatus[user.id]);
-    setFarmerProfile(null);
+  const completeAuthentication = (user: User, onboardingComplete: boolean, destination?: string) => {
+    if (!mountedRef.current) return;
+    if (activeUserIdRef.current && activeUserIdRef.current !== user.id) return;
+
+    activeUserIdRef.current = user.id;
+    isAuthenticatedRef.current = true;
+    currentRoleRef.current = user.role;
     setCurrentUser(user);
     setCurrentRole(user.role);
     setIsAuthenticated(true);
     setAllUsers(prev => prev.some(existing => existing.id === user.id) ? prev : [...prev, user]);
-    setActiveTab(status ? (user.role === 'farmer' ? 'farmer-dashboard' : 'investor-dashboard') : `onboarding-${user.role}`);
+
+    const defaultDestination = user.role === 'admin'
+      ? 'admin'
+      : user.role === 'buyer'
+        ? 'buyer-dashboard'
+        : onboardingComplete
+          ? `${user.role}-dashboard`
+          : `onboarding-${user.role}`;
+    setActiveTab(destination || defaultDestination);
   };
 
-  const completeOnboarding = () => {
-    setOnboardingStatus(prev => ({ ...prev, [currentUser.id]: true }));
-    // Persist to Supabase so the onboarded state survives a browser refresh.
-    void supabase
-      .from('profiles')
-      .upsert({ id: currentUser.id, onboarding_completed: true }, { onConflict: 'id' })
-      .then(({ error }) => {
-        if (error) {
-          console.warn('Unable to persist onboarding status to Supabase:', error.message);
-        }
+  const completeOnboarding = async (): Promise<{ success: boolean; error?: string }> => {
+    if (!isAuthenticated || !currentUser.id || currentUser.id === 'guest' || currentUser.id !== activeUserIdRef.current) {
+      return { success: false, error: 'Please sign in before completing onboarding.' };
+    }
+    return persistOnboardingCompletion(currentUser.id);
+  };
+
+  const retryFarmerProfileLoad = async () => {
+    if (!isAuthenticated || currentUser.role !== 'farmer' || currentUser.id === 'guest') return;
+    if (retryProfileInFlightRef.current) return;
+
+    retryProfileInFlightRef.current = true;
+    const userId = currentUser.id;
+    const authGeneration = authGenerationRef.current;
+    const expectedOnboardingComplete = Boolean(onboardingStatus[userId]);
+
+    try {
+      const result = await loadFarmerProfileForUser(userId, authGeneration, {
+        onboardingComplete: expectedOnboardingComplete,
       });
+
+      if (result.cancelled || authGenerationRef.current !== authGeneration || activeUserIdRef.current !== userId) return;
+
+      if (result.error) {
+        showToast(FARM_PROFILE_LOAD_ERROR, 'error');
+        return;
+      }
+
+      if (!result.profile) {
+        if (expectedOnboardingComplete || result.inconsistent) {
+          showToast('Your farm registration is marked complete, but the saved farm record could not be found. Your account has not been reset. Please retry or contact support.', 'warning');
+          return;
+        }
+        setActiveTab('onboarding-farmer');
+        return;
+      }
+
+      const completion = await persistOnboardingCompletion(userId);
+      if (authGenerationRef.current !== authGeneration || activeUserIdRef.current !== userId) return;
+      if (!completion.success) {
+        showToast('Farm details were restored, but onboarding status could not be synchronized. Please try again.', 'warning');
+        return;
+      }
+      setActiveTab('farmer-dashboard');
+    } finally {
+      retryProfileInFlightRef.current = false;
+    }
   };
 
   const logout = async () => {
     try {
       const { error } = await supabase.auth.signOut();
-      if (error) throw error;
+      if (error) console.warn('Supabase sign-out returned an error; clearing the local account state anyway:', error.message);
+    } catch (error) {
+      console.warn('Supabase sign-out failed; clearing the local account state anyway:', error);
     } finally {
-      // These records are account-sensitive and must not survive a shared-device logout.
-      [
-        'farmvest_messages',
-        'farmvest_pledges',
-        'farmvest_inquiries',
-        'farmvest_group_project_commitments',
-        'farmvest_verifications',
-        'farmvest_reports',
-        'farmvest_audit_logs',
-      ].forEach((key) => localStorage.removeItem(key));
-      setMessages({});
-      setPledges([]);
-      setInquiries([]);
-      setGroupProjectCommitments([]);
-      setVerificationRequests([]);
-      setReports([]);
-      setAuditLogs([]);
-      setCurrentUser(GUEST_USER);
-      setCurrentRole('farmer');
-      setIsAuthenticated(false);
-      setFarmerProfile(null);
-      setActiveTab('home');
+      endAuthenticatedSession();
       showToast('You have been signed out securely.', 'info');
     }
   };
 
   useEffect(() => {
-    localStorage.setItem('farmvest_opportunities', JSON.stringify(opportunities));
+    writeCachedJson('farmvest_opportunities', opportunities);
   }, [opportunities]);
 
   useEffect(() => {
-    localStorage.setItem('farmvest_group_projects', JSON.stringify(groupProjects));
+    writeCachedJson('farmvest_group_projects', groupProjects);
   }, [groupProjects]);
 
   useEffect(() => {
-    localStorage.setItem('farmvest_group_project_commitments', JSON.stringify(groupProjectCommitments));
+    writeCachedJson('farmvest_group_project_commitments', groupProjectCommitments);
   }, [groupProjectCommitments]);
 
   useEffect(() => {
-    localStorage.setItem('farmvest_investor_cards', JSON.stringify(investorCards));
+    writeCachedJson('farmvest_investor_cards', investorCards);
   }, [investorCards]);
 
   useEffect(() => {
-    localStorage.setItem('farmvest_matches', JSON.stringify(matches));
+    writeCachedJson('farmvest_matches', matches);
   }, [matches]);
 
   useEffect(() => {
-    localStorage.setItem('farmvest_products', JSON.stringify(products));
+    writeCachedJson('farmvest_products', products);
   }, [products]);
 
   useEffect(() => {
-    localStorage.setItem('farmvest_messages', JSON.stringify(messages));
+    writeCachedJson('farmvest_messages', messages);
   }, [messages]);
 
   useEffect(() => {
-    localStorage.setItem('farmvest_pledges', JSON.stringify(pledges));
+    writeCachedJson('farmvest_pledges', pledges);
   }, [pledges]);
 
   useEffect(() => {
-    localStorage.setItem('farmvest_notifications', JSON.stringify(notifications));
+    writeCachedJson('farmvest_notifications', notifications);
   }, [notifications]);
 
   useEffect(() => {
-    localStorage.setItem('farmvest_verifications', JSON.stringify(verificationRequests));
+    writeCachedJson('farmvest_verifications', verificationRequests);
   }, [verificationRequests]);
 
   useEffect(() => {
-    localStorage.setItem('farmvest_reports', JSON.stringify(reports));
+    writeCachedJson('farmvest_reports', reports);
   }, [reports]);
 
   useEffect(() => {
-    localStorage.setItem('farmvest_users_db', JSON.stringify(allUsers));
+    writeCachedJson('farmvest_users_db', allUsers);
   }, [allUsers]);
 
   useEffect(() => {
-    localStorage.setItem('farmvest_onboarding_status', JSON.stringify(onboardingStatus));
+    writeCachedJson('farmvest_onboarding_status', onboardingStatus);
   }, [onboardingStatus]);
 
   useEffect(() => {
-    localStorage.setItem('farmvest_audit_logs', JSON.stringify(auditLogs));
+    writeCachedJson('farmvest_audit_logs', auditLogs);
   }, [auditLogs]);
 
   useEffect(() => {
-    localStorage.setItem('farmvest_announcements', JSON.stringify(announcements));
+    writeCachedJson('farmvest_announcements', announcements);
   }, [announcements]);
 
   useEffect(() => {
-    localStorage.setItem('farmvest_settings', JSON.stringify(platformSettings));
+    writeCachedJson('farmvest_settings', platformSettings);
   }, [platformSettings]);
 
   // Helper for adding Audit Log entries
@@ -1074,7 +1660,21 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       reason ? `Reason: ${reason}` : undefined
     );
 
-    showToast(`User ${userName} is now ${status.toUpperCase()}`, status === 'suspended' ? 'warning' : 'success');
+    // Persist the account-state change when the database policy permits it.
+    // The local update keeps the admin view responsive; a rejected write is
+    // reported instead of being presented as an enforced suspension.
+    void supabase
+      .from('profiles')
+      .update({ is_active: status === 'active' })
+      .eq('id', userId)
+      .then(({ error }) => {
+        if (error) {
+          console.warn('Admin user status could not be persisted:', error.message);
+          showToast(`User ${userName} was updated in this admin session, but the database rejected the status change.`, 'warning');
+          return;
+        }
+        showToast(`User ${userName} is now ${status.toUpperCase()}.`, status === 'suspended' ? 'warning' : 'success');
+      });
   };
 
   const updateUserVerification = (userId: string, status: VerificationStatus, badge?: string) => {
@@ -1106,7 +1706,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       badge ? `Granted badge: ${badge}` : undefined
     );
 
-    showToast(`Verification status for ${userName} set to ${status}`, 'success');
+    showToast(`Verification status for ${userName} was updated in this admin session only; it is not yet persisted to the account database.`, 'info');
   };
 
   // Swipe Handler
@@ -1348,36 +1948,25 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       ],
     }));
 
-    // Simulated farmer response after 2 seconds
-    setTimeout(() => {
-      setMessages(prev => {
-        const existing = prev[threadKey] || [];
-        return {
-          ...prev,
-          [threadKey]: [
-            ...existing,
-            {
-              id: `msg_reply_${Date.now()}`,
-              threadId: threadKey,
-              senderId: inquiryData.farmerId,
-              senderName: 'Farmer Support',
-              senderAvatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=300&auto=format&fit=crop&q=80',
-              senderRole: 'farmer',
-              text: `Greetings ${currentUser.name}! Thank you for your inquiry for ${newInquiry.productName}. We have verified stock and can arrange dispatch as requested.`,
-              timestamp: 'Just now',
-              isRead: false,
-            },
-          ],
-        };
-      });
-    }, 2000);
-
-    showToast('Inquiry sent to farmer! Check messages for updates.', 'success');
+    showToast('Inquiry saved on this device. Live counterpart delivery is not configured yet.', 'info');
   };
 
   // Create Investment Pledge
   const createPledge = (amount: number, opportunity: InvestmentOpportunity, notes?: string) => {
     if (!requireAuth('invest in a project')) return;
+    if (currentUser.role !== 'investor') {
+      showToast('Only investor accounts can record an investment interest.', 'warning');
+      return;
+    }
+    if (!Number.isFinite(amount) || amount <= 0) {
+      showToast('Enter a valid investment amount greater than zero.', 'error');
+      return;
+    }
+    const remainingFunding = Math.max(0, opportunity.fundingRequired - opportunity.amountRaised);
+    if (amount > remainingFunding) {
+      showToast(`This amount exceeds the remaining funding target of $${remainingFunding.toLocaleString()}.`, 'error');
+      return;
+    }
     const newPledge: InvestmentPledge = {
       id: `pledge_${Date.now()}`,
       investorId: currentUser.id,
@@ -1409,8 +1998,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const newNotif: Notification = {
       id: `notif_${Date.now()}`,
       userId: currentUser.id,
-      title: 'Investment Pledge Recorded 📈',
-      message: `Pledged $${amount.toLocaleString()} into ${opportunity.farmName} (${opportunity.projectedReturnPercent}% Projected Return).`,
+      title: 'Investment Interest Recorded (Device Only)',
+      message: `Interest of $${amount.toLocaleString()} in ${opportunity.farmName} was recorded on this device. No funds were transferred; this is not a completed investment.`,
       type: 'investment',
       read: false,
       timestamp: 'Just now',
@@ -1418,7 +2007,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     };
     setNotifications(prev => [newNotif, ...prev]);
 
-    showToast(`Pledged $${amount.toLocaleString()} into ${opportunity.farmName}!`, 'success');
+    showToast(`Interest of $${amount.toLocaleString()} recorded on this device. No funds were transferred.`, 'info');
     setIsPledgeModalOpen(false);
   };
 
@@ -1444,43 +2033,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       [threadId]: [...(prev[threadId] || []), newMsg],
     }));
 
-    // Simulated contextual reply
-    setTimeout(() => {
-      setMessages(prev => {
-        const existing = prev[threadId] || [];
-        const isFarmerSender = currentUser.role === 'farmer';
-        const partnerName = isFarmerSender ? 'Simba Makoni' : 'Tendai Moyo';
-        const partnerRole = isFarmerSender ? 'investor' : 'farmer';
-        const partnerAvatar = isFarmerSender
-          ? 'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?w=300&auto=format&fit=crop&q=80'
-          : 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=300&auto=format&fit=crop&q=80';
-
-        const replyOptions = [
-          `Thanks for your message! We are aligning our timeline and will follow up with the next operational update.`,
-          `Understood. Our farm records and logistics are in order. Let's stay in touch as the harvest milestone approaches.`,
-          `Great question! We adhere strictly to verified Agritex soil protocols and transparent accounting.`,
-        ];
-        const randomReply = replyOptions[Math.floor(Math.random() * replyOptions.length)];
-
-        return {
-          ...prev,
-          [threadId]: [
-            ...existing,
-            {
-              id: `msg_sim_${Date.now()}`,
-              threadId,
-              senderId: 'partner_id',
-              senderName: partnerName,
-              senderAvatar: partnerAvatar,
-              senderRole: partnerRole as UserRole,
-              text: randomReply,
-              timestamp: 'Just now',
-              isRead: false,
-            },
-          ],
-        };
-      });
-    }, 1800);
+    // No simulated counterpart replies: the message is stored locally until a
+    // real messaging backend and delivery status are connected.
   };
 
   // Mark notification as read
@@ -1516,7 +2070,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     };
     setReports(prev => [newReport, ...prev]);
     setIsReportModalOpen(false);
-    showToast('Report submitted for compliance review. Thank you for keeping Farnivo safe.', 'info');
+    showToast('Report submitted for compliance review. Thank you for keeping Mundivo safe.', 'info');
   };
 
   // Admin Verification Action
@@ -1657,7 +2211,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       audience,
       sentAt: new Date().toISOString().replace('T', ' ').substring(0, 16),
       sentBy: `${currentUser.name} (Admin)`,
-      recipientCount: audience === 'all' ? allUsers.length : allUsers.filter(u => u.role === audience.slice(0, -1)).length || 20,
+      recipientCount: audience === 'all' ? allUsers.length : allUsers.filter(u => u.role === audience.slice(0, -1)).length,
     };
 
     setAnnouncements(prev => [newAnn, ...prev]);
@@ -1686,7 +2240,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       `Audience: ${audience}. Recipients: ${newAnn.recipientCount}`
     );
 
-    showToast(`Broadcast sent to ${newAnn.recipientCount} ${audience} recipients!`, 'success');
+    showToast(`Announcement saved for ${newAnn.recipientCount} ${audience} account(s) on this device.`, 'info');
   };
 
   // Update Platform Settings
@@ -1700,67 +2254,75 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       'System Settings',
       'Updated platform security, categories, and moderation rules.'
     );
-    showToast('Platform settings updated and saved successfully!', 'success');
-  };
-
-  // User submits verification doc
-  const submitVerificationDoc = (docType: string, docNumber: string, fileName: string) => {
-    const newReq: VerificationRequest = {
-      id: `ver_${Date.now()}`,
-      userId: currentUser.id,
-      userName: currentUser.name,
-      userRole: currentUser.role,
-      farmOrCompanyName: currentUser.name + ' Operations',
-      documentType: docType as any,
-      documentNumber: docNumber,
-      documentFileName: fileName || 'verification_document.pdf',
-      submittedAt: new Date().toISOString().split('T')[0],
-      status: 'pending',
-    };
-    setVerificationRequests(prev => [newReq, ...prev]);
-    showToast('Verification documents submitted. Approval takes 24–48 hours.', 'info');
+    showToast('Platform settings updated and saved on this device.', 'success');
   };
 
   // Save Farmer Profile to Server
-  const saveFarmerProfile = async (profileData: FarmDetailsPayload): Promise<{ success: boolean; error?: string }> => {
+  const saveFarmerProfile = async (profileData: FarmDetailsPayload): Promise<{ success: boolean; error?: string; warning?: string }> => {
     const { data: { user }, error: authError } = await supabase.auth.getUser();
     if (authError) {
       console.error('Supabase authentication lookup failed while saving farm details:', authError);
     }
     if (!user) {
       showToast('Please sign in before submitting farm details.', 'error');
-      return { success: false, error: 'Not authenticated' };
+      return { success: false, error: 'Please sign in before saving farm details.' };
     }
+
+    const authGeneration = authGenerationRef.current;
+    const isCurrentSave = () => mountedRef.current
+      && authGenerationRef.current === authGeneration
+      && activeUserIdRef.current === user.id;
+
+    if (!isCurrentSave()) {
+      return { success: false, error: 'Your account session changed. Please try saving again.' };
+    }
+    if (farmSaveInFlightRef.current) {
+      return { success: false, error: 'A farm save is already in progress. Please wait for it to finish.' };
+    }
+
+    farmSaveInFlightRef.current = true;
+    const fail = (message: string): { success: false; error: string } => {
+      if (isCurrentSave()) showToast(message, 'error');
+      return { success: false, error: message };
+    };
 
     try {
       const profile = await ensureSupabaseProfile(user);
+      if (!isCurrentSave()) return { success: false, error: 'Your account session changed. Please try saving again.' };
       if (profile.role !== 'farmer') {
-        showToast('Only farmer accounts can save farm details.', 'error');
-        return { success: false, error: 'Authenticated user is not a farmer' };
+        return fail('Only farmer accounts can save farm details.');
       }
+
+      // A save invalidates any farm lookup that started earlier, so a slow
+      // read cannot overwrite the newer saved profile.
+      farmerProfileRequestSeqRef.current += 1;
 
       const { data: existingFarms, error: lookupError } = await supabase
         .from('farms')
         .select('id')
         .eq('farmer_id', user.id)
+        // `id` is a stable tie-breaker when two rows share a timestamp.
         .order('created_at', { ascending: false })
+        .order('id', { ascending: false })
         .limit(1);
 
       if (lookupError) {
-        console.error('Supabase existing farm lookup failed:', lookupError);
-        showToast(lookupError.message || 'Failed to check existing farm details', 'error');
-        return { success: false, error: lookupError.message || 'Failed to check existing farm details' };
+        console.error('Supabase existing farm lookup failed:', {
+          userId: user.id,
+          code: lookupError.code,
+          message: lookupError.message,
+          details: lookupError.details,
+          hint: lookupError.hint,
+        });
+        return fail(FARM_PROFILE_SAVE_ERROR);
       }
 
       const existingFarm = existingFarms?.[0];
 
-      // Only write columns that exist on the Supabase `farms` table. The
-      // financial/tenure fields (land tenure, lease number, funding required,
-      // projected return, expected duration) have no database column yet, so
-      // they stay in the in-session profile record instead of being sent to
-      // Supabase (sending them would make the whole upsert fail with
-      // PGRST204 "column does not exist").
-      const farmPayload = {
+      // The optional tenure/financing columns are included when present. If a
+      // deployed database has not yet applied the optional-column migration,
+      // the write is retried without them rather than failing the whole form.
+      const baseFarmPayload = {
         farm_name: profileData.farmName.trim(),
         location: profileData.location.trim(),
         province: profileData.province.trim(),
@@ -1770,31 +2332,73 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         livestock: Array.isArray(profileData.livestock) ? profileData.livestock : [],
         description: (profileData.purpose || profileData.description || '').trim(),
       };
+      const farmPayload = {
+        ...baseFarmPayload,
+        land_tenure: profileData.landTenure || null,
+        lease_number: profileData.leaseNumber || null,
+        funding_required: optionalNumber(profileData.fundingRequired),
+        projected_return_percent: optionalNumber(profileData.projectedReturnPercent),
+        expected_duration_months: optionalNumber(profileData.expectedDurationMonths),
+      };
 
-      let farm;
-      if (existingFarm?.id) {
-        const { data: updatedFarm, error: updateError } = await supabase
+      const isMissingFarmColumnError = (error: { code?: string; message?: string } | null) => {
+        if (!error) return false;
+        const message = error.message || '';
+        return error.code === 'PGRST204'
+          || error.code === '42703'
+          || /column .* does not exist/i.test(message)
+          || /could not find the '.*' column/i.test(message);
+      };
+
+      let usedOptionalColumnFallback = false;
+
+      const updateExistingFarm = async (
+        farmId: string,
+        payload: typeof farmPayload | typeof baseFarmPayload,
+      ): Promise<Record<string, unknown> | null> => {
+        let { data: updatedFarm, error: updateError } = await supabase
           .from('farms')
-          .update(farmPayload)
-          .eq('id', existingFarm.id)
+          .update(payload)
+          // Ownership is deliberately repeated here as defence in depth.
+          .eq('id', farmId)
+          .eq('farmer_id', user.id)
           .select('*')
-          .single();
+          .maybeSingle();
+
+        if (updateError && payload !== baseFarmPayload && isMissingFarmColumnError(updateError)) {
+          console.warn('Optional farm columns are unavailable; retrying with the verified schema.', updateError.message);
+          usedOptionalColumnFallback = true;
+          const retry = await supabase
+            .from('farms')
+            .update(baseFarmPayload)
+            .eq('id', farmId)
+            .eq('farmer_id', user.id)
+            .select('*')
+            .maybeSingle();
+          updatedFarm = retry.data;
+          updateError = retry.error;
+        }
 
         if (updateError) {
           console.error('Supabase farm details update failed:', {
-            farmId: existingFarm.id,
+            farmId,
             userId: user.id,
             code: updateError.code,
             message: updateError.message,
             details: updateError.details,
             hint: updateError.hint,
           });
-          showToast(updateError.message || 'Failed to update farm details', 'error');
-          return { success: false, error: updateError.message || 'Failed to update farm details' };
+          return null;
         }
-        farm = updatedFarm;
+        return updatedFarm;
+      };
+
+      let farm: Record<string, unknown> | null = null;
+      if (existingFarm?.id) {
+        farm = await updateExistingFarm(existingFarm.id, farmPayload);
+        if (!farm) return fail(FARM_PROFILE_SAVE_ERROR);
       } else {
-        const { data: insertedFarm, error: insertError } = await supabase
+        let { data: insertedFarm, error: insertError } = await supabase
           .from('farms')
           .insert({
             farmer_id: user.id,
@@ -1802,6 +2406,21 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           })
           .select('*')
           .single();
+
+        if (insertError && isMissingFarmColumnError(insertError)) {
+          console.warn('Optional farm columns are unavailable; retrying insert with the verified schema.', insertError.message);
+          usedOptionalColumnFallback = true;
+          const retry = await supabase
+            .from('farms')
+            .insert({
+              farmer_id: user.id,
+              ...baseFarmPayload,
+            })
+            .select('*')
+            .single();
+          insertedFarm = retry.data;
+          insertError = retry.error;
+        }
 
         if (insertError) {
           console.error('Supabase farm details insert failed:', {
@@ -1811,147 +2430,486 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             details: insertError.details,
             hint: insertError.hint,
           });
-          showToast(insertError.message || 'Failed to save farm details', 'error');
-          return { success: false, error: insertError.message || 'Failed to save farm details' };
+
+          if (insertError.code === '23505') {
+            // A database unique constraint (if present) may reject this insert
+            // because another request inserted the farmer's first farm first.
+            // Re-read and update that row rather than creating more records.
+            const { data: racedFarms, error: racedLookupError } = await supabase
+              .from('farms')
+              .select('id')
+              .eq('farmer_id', user.id)
+              .order('created_at', { ascending: false })
+              .order('id', { ascending: false })
+              .limit(1);
+
+            if (racedLookupError) {
+              console.error('Supabase farm lookup after unique violation failed:', {
+                userId: user.id,
+                code: racedLookupError.code,
+                message: racedLookupError.message,
+              });
+              return fail(FARM_PROFILE_SAVE_ERROR);
+            }
+
+            const racedFarm = racedFarms?.[0];
+            if (!racedFarm?.id) return fail(FARM_PROFILE_SAVE_ERROR);
+            farm = await updateExistingFarm(racedFarm.id, usedOptionalColumnFallback ? baseFarmPayload : farmPayload);
+            if (!farm) return fail(FARM_PROFILE_SAVE_ERROR);
+          } else {
+            return fail(FARM_PROFILE_SAVE_ERROR);
+          }
+        } else {
+          farm = insertedFarm as Record<string, unknown>;
         }
-        farm = insertedFarm;
       }
 
+      if (!farm) return fail(FARM_PROFILE_SAVE_ERROR);
+
+      const warning = usedOptionalColumnFallback ? FARM_PROFILE_SESSION_ONLY_WARNING : undefined;
+      if (!isCurrentSave()) {
+        // The write completed for the authenticated owner, but the account
+        // changed while it was in flight. Never apply it to the new account.
+        return { success: true, warning };
+      }
+
+      const existingDocuments = farmerProfileRef.current?.userId === user.id
+        ? farmerProfileRef.current.documents
+        : [];
       const savedProfile: FarmerProfile = {
         ...profileData,
         userId: user.id,
-        farmName: farm.farm_name,
-        location: farm.location,
-        province: farm.province,
-        farmSizeHa: Number(farm.farm_size_hectares ?? profileData.farmSizeHa),
-        farmingType: (farm.farm_type as any) || profileData.farmingType || 'Commercial',
-        crops: Array.isArray(farm.crops) ? farm.crops : profileData.crops,
-        livestock: Array.isArray(farm.livestock) ? farm.livestock : (profileData.livestock || []),
-        description: farm.description || profileData.description || profileData.purpose || '',
+        farmId: farm.id ? String(farm.id) : existingFarm?.id ? String(existingFarm.id) : undefined,
+        documents: existingDocuments,
+        farmName: String(farm.farm_name || profileData.farmName),
+        location: String(farm.location || profileData.location),
+        province: String(farm.province || profileData.province),
+        farmSizeHa: optionalNumber(farm.farm_size_hectares) ?? profileData.farmSizeHa,
+        farmingType: (farm.farm_type as FarmerProfile['farmingType']) || profileData.farmingType || 'Commercial',
+        crops: Array.isArray(farm.crops) ? farm.crops as string[] : profileData.crops,
+        livestock: Array.isArray(farm.livestock) ? farm.livestock as string[] : (profileData.livestock || []),
+        description: String(farm.description || profileData.description || profileData.purpose || ''),
         purpose: profileData.purpose,
-        landTenure: farm.land_tenure || profileData.landTenure || '99-Year Lease',
-        leaseNumber: farm.lease_number || profileData.leaseNumber || '',
-        fundingRequired: Number((farm.funding_required ?? profileData.fundingRequired) || 0),
-        projectedReturnPercent: Number((farm.projected_return_percent ?? profileData.projectedReturnPercent) || 0),
-        expectedDurationMonths: Number((farm.expected_duration_months ?? profileData.expectedDurationMonths) || 0),
-      } as FarmerProfile;
-      setFarmerProfile(savedProfile);
+        // Prefer the persisted values when the optional columns exist. If the
+        // deployed schema is still on the base columns, retain only the values
+        // the farmer actually entered and never substitute invented defaults.
+        landTenure: typeof farm.land_tenure === 'string' && farm.land_tenure ? farm.land_tenure : profileData.landTenure,
+        leaseNumber: typeof farm.lease_number === 'string' && farm.lease_number ? farm.lease_number : profileData.leaseNumber,
+        fundingRequired: optionalNumber(farm.funding_required) ?? profileData.fundingRequired,
+        projectedReturnPercent: optionalNumber(farm.projected_return_percent) ?? profileData.projectedReturnPercent,
+        expectedDurationMonths: optionalNumber(farm.expected_duration_months) ?? profileData.expectedDurationMonths,
+      };
+
+      farmerProfileRequestSeqRef.current += 1;
+      updateFarmerProfile(savedProfile);
+      setFarmerProfileLoadState('loaded');
+      setFarmerProfileLoadError(null);
       showToast('Farm details saved successfully!', 'success');
-      return { success: true };
+      return { success: true, warning };
     } catch (err) {
-      const errorMsg = err instanceof Error ? err.message : 'Unable to save farm details';
       console.error('Unexpected farm details save failure:', err);
-      showToast(errorMsg, 'error');
-      return { success: false, error: errorMsg };
+      return fail(FARM_PROFILE_SAVE_ERROR);
+    } finally {
+      farmSaveInFlightRef.current = false;
     }
   };
 
-  // Upload Farmer Document to Server
-  const uploadFarmerDocument = async (file: File, documentType: string): Promise<{ success: boolean; error?: string }> => {
-    if (!isAuthenticated || currentRole !== 'farmer') {
+  const resolveFarmerDocumentFarmId = async (userId: string): Promise<string> => {
+    const profile = farmerProfileRef.current;
+    if (profile?.userId === userId && profile.farmId) return profile.farmId;
+
+    const { data, error } = await supabase
+      .from('farms')
+      .select('id')
+      .eq('farmer_id', userId)
+      .order('created_at', { ascending: false })
+      .order('id', { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    if (error) {
+      console.error('Unable to resolve farm for document upload:', {
+        userId,
+        code: error.code,
+        message: error.message,
+      });
+      throw new FarmerDocumentError('farm', 'We could not verify your saved farm record. Please reload and try again.');
+    }
+    if (!data?.id) {
+      throw new FarmerDocumentError('farm', 'Save your farm details before uploading documents.');
+    }
+    return String(data.id);
+  };
+
+  const mergeFarmerDocumentIntoState = (document: FarmerDocument, userId: string) => {
+    const latestProfile = farmerProfileRef.current;
+    if (latestProfile?.userId === userId) {
+      updateFarmerProfile({
+        ...latestProfile,
+        farmId: latestProfile.farmId || document.farmId,
+        documents: [document, ...latestProfile.documents.filter((item) => item.id !== document.id)],
+      });
+    }
+    setFarmerDocuments((previous) => [document, ...previous.filter((item) => item.id !== document.id)]);
+    setFarmerDocumentsLoadState('loaded');
+    setFarmerDocumentsLoadError(null);
+  };
+
+  const removeFarmerDocumentFromState = (documentId: string, userId: string) => {
+    const latestProfile = farmerProfileRef.current;
+    if (latestProfile?.userId === userId) {
+      updateFarmerProfile({
+        ...latestProfile,
+        documents: latestProfile.documents.filter((item) => item.id !== documentId),
+      });
+    }
+    setFarmerDocuments((previous) => previous.filter((item) => item.id !== documentId));
+  };
+
+  const findFarmerDocument = (documentId: string): FarmerDocument | undefined => {
+    const profileDocument = farmerProfileRef.current?.documents.find((item) => item.id === documentId);
+    return profileDocument || farmerDocuments.find((item) => item.id === documentId);
+  };
+
+  const refreshFarmerDocuments = async (): Promise<void> => {
+    const userId = activeUserIdRef.current;
+    if (!isAuthenticatedRef.current || currentRoleRef.current !== 'farmer' || !userId) return;
+
+    const authGeneration = authGenerationRef.current;
+    const isCurrentRequest = () => mountedRef.current
+      && authGenerationRef.current === authGeneration
+      && activeUserIdRef.current === userId;
+
+    setFarmerDocumentsLoadState('loading');
+    setFarmerDocumentsLoadError(null);
+    try {
+      const documents = await listFarmerDocuments(userId);
+      if (!isCurrentRequest()) return;
+
+      setFarmerDocuments(documents);
+      setFarmerDocumentsLoadState('loaded');
+      const latestProfile = farmerProfileRef.current;
+      if (latestProfile?.userId === userId) {
+        updateFarmerProfile({ ...latestProfile, documents });
+      }
+    } catch (error) {
+      if (!isCurrentRequest()) return;
+      const message = error instanceof Error
+        ? error.message
+        : 'We could not load your uploaded documents. Please retry.';
+      setFarmerDocumentsLoadState('error');
+      setFarmerDocumentsLoadError(message);
+    }
+  };
+
+  const uploadFarmerDocument = async (
+    file: File,
+    documentType: string,
+  ): Promise<{ success: boolean; error?: string; document?: FarmerDocument }> => {
+    const activeUserId = activeUserIdRef.current;
+    if (!isAuthenticatedRef.current || currentRoleRef.current !== 'farmer' || !activeUserId) {
       showToast('Only signed-in farmers can upload documents.', 'error');
-      return { success: false, error: 'Not authenticated as farmer' };
+      return { success: false, error: 'Please sign in as a farmer before uploading documents.' };
+    }
+    if (documentUploadInFlightRef.current) {
+      return { success: false, error: 'A document upload is already in progress. Please wait for it to finish.' };
     }
 
-    if (!farmerProfile) {
-      showToast('Save farm details before uploading documents.', 'warning');
-      return { success: false, error: 'Farm profile not saved' };
-    }
+    const authGeneration = authGenerationRef.current;
+    const isCurrentUpload = () => mountedRef.current
+      && authGenerationRef.current === authGeneration
+      && activeUserIdRef.current === activeUserId;
+    documentUploadInFlightRef.current = true;
 
     try {
-      const formData = new FormData();
-      formData.append('document', file);
-      formData.append('documentType', documentType);
-
-      const response = await fetch('/api/farmer/document', {
-        method: 'POST',
-        credentials: 'include',
-        body: formData,
+      const farmId = await resolveFarmerDocumentFarmId(activeUserId);
+      const document = await uploadFarmerDocumentToStorage({
+        file,
+        userId: activeUserId,
+        farmId,
+        documentType,
       });
 
-      let data: Record<string, unknown> = {};
-      try {
-        data = await response.json();
-      } catch {
-        // Static deployments (Netlify) serve the SPA fallback (index.html)
-        // for unknown /api paths, which cannot be a successful upload.
-        throw new Error('Document upload is not available on this deployment yet. Your farm details are still saved.');
+      if (isCurrentUpload()) {
+        mergeFarmerDocumentIntoState(document, activeUserId);
+        showToast(`${file.name} uploaded successfully. Verification is pending.`, 'success');
       }
-
-      if (!response.ok) {
-        const errorMsg = typeof data.error === 'string' ? data.error : 'Failed to upload document';
-        showToast(errorMsg, 'error');
-        return { success: false, error: errorMsg };
+      return { success: true, document };
+    } catch (error) {
+      const message = error instanceof Error
+        ? error.message
+        : 'We could not upload the document. Your farm registration is still saved. Please try again.';
+      if (error instanceof FarmerDocumentError && error.code !== 'auth') {
+        console.error('Farmer document upload failed:', error.code, error.message);
       }
-
-      setFarmerProfile(data.profile as FarmerProfile);
-      showToast(`${file.name} uploaded successfully!`, 'success');
-      return { success: true };
-    } catch (err) {
-      const errorMsg = err instanceof Error ? err.message : 'Network error uploading document';
-      showToast(errorMsg, 'error');
-      return { success: false, error: errorMsg };
+      if (isCurrentUpload()) showToast(message, 'error');
+      return { success: false, error: message };
+    } finally {
+      documentUploadInFlightRef.current = false;
     }
   };
 
-  // Fetch Farmer Profile on Auth
-  useEffect(() => {
-    if (!isAuthenticated || currentRole !== 'farmer') return;
+  const replaceFarmerDocument = async (
+    documentId: string,
+    file: File,
+  ): Promise<{ success: boolean; error?: string; document?: FarmerDocument }> => {
+    const activeUserId = activeUserIdRef.current;
+    if (!isAuthenticatedRef.current || currentRoleRef.current !== 'farmer' || !activeUserId) {
+      return { success: false, error: 'Please sign in as a farmer before replacing documents.' };
+    }
+    if (documentReplaceInFlightRef.current) {
+      return { success: false, error: 'A document replacement is already in progress. Please wait for it to finish.' };
+    }
 
-    let cancelled = false;
+    const existingDocument = findFarmerDocument(documentId);
+    if (!existingDocument || existingDocument.farmerId !== activeUserId) {
+      return { success: false, error: 'That document could not be found for your account.' };
+    }
 
-    void supabase.auth.getUser().then(async ({ data: { user }, error }) => {
-      if (cancelled) return;
-      if (error) {
-        console.error('Supabase authentication lookup failed while loading farm details:', error);
-        return;
+    const authGeneration = authGenerationRef.current;
+    const isCurrentRequest = () => mountedRef.current
+      && authGenerationRef.current === authGeneration
+      && activeUserIdRef.current === activeUserId;
+    documentReplaceInFlightRef.current = true;
+
+    try {
+      const document = await replaceFarmerDocumentInStorage({
+        document: existingDocument,
+        file,
+        userId: activeUserId,
+      });
+
+      if (isCurrentRequest()) {
+        mergeFarmerDocumentIntoState(document, activeUserId);
+        showToast(`${file.name} replaced the previous document. Verification is pending.`, 'success');
       }
-      if (!user) return;
+      return { success: true, document };
+    } catch (error) {
+      const message = error instanceof Error
+        ? error.message
+        : 'We could not replace the document. The previous file has not been removed.';
+      if (isCurrentRequest()) showToast(message, 'error');
+      return { success: false, error: message };
+    } finally {
+      documentReplaceInFlightRef.current = false;
+    }
+  };
 
-      const { data: farm, error: farmError } = await supabase
-        .from('farms')
-        .select('*')
-        .eq('farmer_id', user.id)
-        .order('created_at', { ascending: false })
-        .limit(1)
-        .maybeSingle();
+  const deleteFarmerDocument = async (documentId: string): Promise<{ success: boolean; error?: string }> => {
+    const activeUserId = activeUserIdRef.current;
+    if (!isAuthenticatedRef.current || currentRoleRef.current !== 'farmer' || !activeUserId) {
+      return { success: false, error: 'Please sign in as a farmer before deleting documents.' };
+    }
+    if (documentDeleteInFlightRef.current) {
+      return { success: false, error: 'A document deletion is already in progress. Please wait for it to finish.' };
+    }
 
-      if (cancelled) return;
+    const existingDocument = findFarmerDocument(documentId);
+    if (!existingDocument || existingDocument.farmerId !== activeUserId) {
+      return { success: false, error: 'That document could not be found for your account.' };
+    }
 
-      if (farmError) {
-        console.error('Supabase farm details load failed:', farmError);
-        showToast('Unable to load saved farm details.', 'error');
-        return;
+    const authGeneration = authGenerationRef.current;
+    const isCurrentRequest = () => mountedRef.current
+      && authGenerationRef.current === authGeneration
+      && activeUserIdRef.current === activeUserId;
+    documentDeleteInFlightRef.current = true;
+
+    try {
+      await deleteFarmerDocumentFromStorage(existingDocument, activeUserId);
+      if (isCurrentRequest()) {
+        removeFarmerDocumentFromState(documentId, activeUserId);
+        showToast('Document removed.', 'success');
       }
-      if (farm) {
-        setFarmerProfile({
-          userId: user.id,
-          farmName: farm.farm_name || '',
-          location: farm.location || '',
-          province: farm.province || '',
-          farmSizeHa: Number(farm.farm_size_hectares || 0),
-          landTenure: farm.land_tenure || '99-Year Lease',
-          leaseNumber: farm.lease_number || '',
-          crops: Array.isArray(farm.crops) ? farm.crops : [],
-          fundingRequired: Number(farm.funding_required) || 0,
-          projectedReturnPercent: Number(farm.projected_return_percent) || 0,
-          expectedDurationMonths: Number(farm.expected_duration_months) || 0,
-          purpose: farm.description || '',
-          experienceYears: 0,
-          farmingType: (farm.farm_type as any) || 'Commercial',
-          livestock: Array.isArray(farm.livestock) ? farm.livestock : [],
-          description: farm.description || '',
-          uniqueFeatures: [],
-          images: [],
-          documents: [],
-          totalRaised: 0,
-          activeOpportunitiesCount: 0,
-        });
-      }
-    });
+      return { success: true };
+    } catch (error) {
+      const message = error instanceof Error
+        ? error.message
+        : 'We could not remove the document. Please try again.';
+      if (isCurrentRequest()) showToast(message, 'error');
+      return { success: false, error: message };
+    } finally {
+      documentDeleteInFlightRef.current = false;
+    }
+  };
 
-    return () => { cancelled = true; };
-  }, [isAuthenticated, currentRole]);
+  const getFarmerDocumentSignedUrl = async (storagePath: string): Promise<string | null> => {
+    try {
+      return await createFarmerDocumentSignedUrl(storagePath);
+    } catch (error) {
+      const message = error instanceof Error
+        ? error.message
+        : 'We could not open that document. Please try again.';
+      showToast(message, 'error');
+      return null;
+    }
+  };
+
+  const refreshDocumentVerificationRequests = async (): Promise<void> => {
+    if (!isAuthenticatedRef.current || currentRoleRef.current !== 'admin') return;
+    if (adminDocumentsInFlightRef.current) return;
+
+    const authGeneration = authGenerationRef.current;
+    const adminUserId = activeUserIdRef.current;
+    const isCurrentRequest = () => mountedRef.current
+      && authGenerationRef.current === authGeneration
+      && activeUserIdRef.current === adminUserId
+      && currentRoleRef.current === 'admin';
+
+    adminDocumentsInFlightRef.current = true;
+    setDocumentVerificationLoadState('loading');
+    setDocumentVerificationLoadError(null);
+
+    try {
+      const documents = await listAllFarmerDocumentsForAdmin();
+      if (!isCurrentRequest()) return;
+
+      const farmerIds = [...new Set(documents.map((document) => document.farmerId))];
+      const farmIds = [...new Set(documents.map((document) => document.farmId))];
+
+      const profileNames = new Map<string, string>();
+      const farmNames = new Map<string, string>();
+
+      if (farmerIds.length > 0) {
+        const { data: profiles, error: profileError } = await supabase
+          .from('profiles')
+          .select('id, first_name, last_name')
+          .in('id', farmerIds);
+        if (profileError) {
+          console.warn('Admin document queue could not load farmer profiles:', profileError.message);
+        } else {
+          (profiles || []).forEach((profile) => {
+            const name = [profile.first_name, profile.last_name].filter(Boolean).join(' ').trim();
+            if (name) profileNames.set(String(profile.id), name);
+          });
+        }
+      }
+
+      if (farmIds.length > 0) {
+        const { data: farms, error: farmError } = await supabase
+          .from('farms')
+          .select('id, farm_name')
+          .in('id', farmIds);
+        if (farmError) {
+          console.warn('Admin document queue could not load farm names:', farmError.message);
+        } else {
+          (farms || []).forEach((farm) => {
+            if (farm.farm_name) farmNames.set(String(farm.id), String(farm.farm_name));
+          });
+        }
+      }
+
+      if (!isCurrentRequest()) return;
+
+      const requests: VerificationRequest[] = documents.map((document) => {
+        const status: VerificationRequest['status'] = document.status === 'verified'
+          ? 'approved'
+          : document.status === 'rejected'
+            ? 'rejected'
+            : 'pending';
+        const knownUser = allUsers.find((user) => user.id === document.farmerId);
+        return {
+          id: document.id,
+          userId: document.farmerId,
+          userName: profileNames.get(document.farmerId) || knownUser?.name || `Farmer ${document.farmerId.slice(0, 8)}`,
+          userRole: 'farmer',
+          farmOrCompanyName: farmNames.get(document.farmId) || `Farm ${document.farmId.slice(0, 8)}`,
+          documentType: document.type,
+          documentNumber: document.id,
+          documentFileName: document.name,
+          submittedAt: document.uploadedAt
+            ? new Date(document.uploadedAt).toLocaleDateString()
+            : 'Date unavailable',
+          status,
+          rejectionReason: status === 'rejected' ? document.verificationNotes : undefined,
+          adminNotes: document.verificationNotes,
+          storagePath: document.storagePath,
+          bucketId: document.bucketId,
+          mimeType: document.mimeType,
+          farmId: document.farmId,
+        };
+      });
+
+      setDocumentVerificationRequests(requests);
+      setDocumentVerificationLoadState('loaded');
+      setDocumentVerificationLoadError(null);
+    } catch (error) {
+      if (!isCurrentRequest()) return;
+      const message = error instanceof Error
+        ? error.message
+        : 'We could not load the document review queue. Please retry.';
+      setDocumentVerificationLoadState('error');
+      setDocumentVerificationLoadError(message);
+    } finally {
+      adminDocumentsInFlightRef.current = false;
+    }
+  };
+
+  const reviewFarmerDocument = async (
+    documentId: string,
+    status: 'approved' | 'rejected' | 'pending',
+    notes?: string,
+  ): Promise<{ success: boolean; error?: string }> => {
+    const adminUserId = activeUserIdRef.current;
+    if (!isAuthenticatedRef.current || currentRoleRef.current !== 'admin' || !adminUserId) {
+      return { success: false, error: 'Only signed-in administrators can review documents.' };
+    }
+    if (adminDocumentReviewInFlightRef.current) {
+      return { success: false, error: 'A document review is already in progress. Please wait for it to finish.' };
+    }
+
+    const authGeneration = authGenerationRef.current;
+    const isCurrentRequest = () => mountedRef.current
+      && authGenerationRef.current === authGeneration
+      && activeUserIdRef.current === adminUserId
+      && currentRoleRef.current === 'admin';
+    adminDocumentReviewInFlightRef.current = true;
+
+    try {
+      const updated = await reviewFarmerDocumentRecord({
+        documentId,
+        adminId: adminUserId,
+        status,
+        notes,
+      });
+
+      if (!isCurrentRequest()) {
+        // The review itself was authorized and saved by the database, but this
+        // browser session has changed. Do not apply it to the new account view.
+        return { success: true };
+      }
+
+      setDocumentVerificationRequests((previous) => previous.map((request) => {
+        if (request.id !== documentId) return request;
+        const nextStatus: VerificationRequest['status'] = status === 'approved'
+          ? 'approved'
+          : status === 'rejected'
+            ? 'rejected'
+            : 'pending';
+        return {
+          ...request,
+          status: nextStatus,
+          rejectionReason: nextStatus === 'rejected' ? notes?.trim() || undefined : undefined,
+          adminNotes: notes?.trim() || undefined,
+          documentFileName: updated.name,
+        };
+      }));
+
+      showToast(
+        `Document ${status === 'approved' ? 'approved' : status === 'rejected' ? 'rejected' : 'returned for more information'}.`,
+        status === 'rejected' ? 'warning' : 'success',
+      );
+      return { success: true };
+    } catch (error) {
+      const message = error instanceof Error
+        ? error.message
+        : 'We could not update the document review status. Please try again.';
+      if (isCurrentRequest()) showToast(message, 'error');
+      return { success: false, error: message };
+    } finally {
+      adminDocumentReviewInFlightRef.current = false;
+    }
+  };
 
   // Farm AI Chat via Server Gemini Endpoint
   const sendAiMessage = async (message: string, imageBase64?: string) => {
@@ -1969,12 +2927,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setIsAiLoading(true);
 
     try {
-      // The Vite dev server serves /api/ai/chat, but the static Netlify
-      // deployment has no server. When running on Netlify, call the
-      // farm-ai-chat serverless function instead; any failure falls through
-      // to the standard guidance below.
-      const isNetlifyHost = typeof window !== 'undefined' && /(^|\.)netlify\.app$/i.test(window.location.hostname);
-      const endpoint = isNetlifyHost ? '/.netlify/functions/farm-ai-chat' : '/api/ai/chat';
+      // `/api/ai/chat` is served by server.ts in local development and is
+      // rewritten to the farm-ai-chat Netlify function in the static
+      // deployment. Native Android builds must set VITE_AI_CHAT_URL to the
+      // deployed function/API URL because their origin is the device shell.
+      const configuredAiEndpoint = String(import.meta.env.VITE_AI_CHAT_URL || '').trim();
+      const endpoint = configuredAiEndpoint || (
+        Capacitor.isNativePlatform()
+          ? 'https://farnivo.netlify.app/api/ai/chat'
+          : '/api/ai/chat'
+      );
       const response = await fetch(endpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -2109,11 +3071,25 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         requestMoreVerificationInfo,
         reports,
         handleReportAction,
-        submitVerificationDoc,
         submitReport,
         farmerProfile,
+        farmerProfileLoadState,
+        farmerProfileLoadError,
+        retryFarmerProfileLoad,
         saveFarmerProfile,
+        farmerDocuments,
+        farmerDocumentsLoadState,
+        farmerDocumentsLoadError,
+        refreshFarmerDocuments,
         uploadFarmerDocument,
+        replaceFarmerDocument,
+        deleteFarmerDocument,
+        getFarmerDocumentSignedUrl,
+        documentVerificationRequests,
+        documentVerificationLoadState,
+        documentVerificationLoadError,
+        refreshDocumentVerificationRequests,
+        reviewFarmerDocument,
         moderateOpportunity,
         moderateProduct,
         auditLogs,

@@ -40,14 +40,14 @@ export const BuyerDashboard: React.FC = () => {
         </button>
       </div>
 
-      {/* Real-time Zimbabwe Commodity Benchmark Price Ticker */}
+      {/* Reference commodity benchmarks (not a live exchange feed) */}
       <div className="space-y-3">
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between gap-3">
           <h3 className="text-base font-black text-[#1B4332] flex items-center gap-2">
             <TrendingUp size={18} className="text-[#81B29A]" />
-            <span>Zimbabwe Spot Agricultural Commodity Benchmarks</span>
+            <span>Reference Commodity Benchmarks</span>
           </h3>
-          <span className="text-[11px] text-stone-500 font-bold">Harare / Bulawayo Hubs</span>
+          <span className="text-[11px] text-stone-500 font-bold text-right">Illustrative prices; confirm before trading</span>
         </div>
 
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">

@@ -9,7 +9,7 @@
  *
  * Configuration: set `GEMINI_API_KEY` in the Netlify environment.
  * Without it the function returns 503 and the frontend falls back to the
- * standard Farnivo agronomy guidance, so the app never breaks.
+ * standard Mundivo agronomy guidance, so the app never breaks.
  */
 
 import { GoogleGenAI } from '@google/genai';
@@ -17,6 +17,7 @@ import { GoogleGenAI } from '@google/genai';
 interface NetlifyHandlerEvent {
   httpMethod: string;
   body: string | null;
+  headers?: Record<string, string | undefined>;
 }
 
 interface ChatHistoryItem {
@@ -24,7 +25,24 @@ interface ChatHistoryItem {
   text?: string;
 }
 
-const SYSTEM_INSTRUCTION = `You are Farm AI, the premier intelligent agricultural advisor and agronomy specialist for Farnivo.
+// Defense in depth only. Netlify may run multiple function instances, so this
+// is not a substitute for an edge/platform rate limit.
+const RATE_LIMIT_WINDOW_MS = 60_000;
+const RATE_LIMIT_MAX_REQUESTS = 20;
+const rateBuckets = new Map<string, { count: number; resetAt: number }>();
+
+function isRateLimited(clientKey: string): boolean {
+  const now = Date.now();
+  const bucket = rateBuckets.get(clientKey);
+  if (!bucket || bucket.resetAt <= now) {
+    rateBuckets.set(clientKey, { count: 1, resetAt: now + RATE_LIMIT_WINDOW_MS });
+    return false;
+  }
+  bucket.count += 1;
+  return bucket.count > RATE_LIMIT_MAX_REQUESTS;
+}
+
+const SYSTEM_INSTRUCTION = `You are Farm AI, the premier intelligent agricultural advisor and agronomy specialist for Mundivo.
 You specialize in African and specifically Zimbabwean agricultural contexts, agro-ecological Natural Regions (I through V), soil types (red clays, sandy loams, black turf), local crops (maize, soybeans, sorghum, wheat, tobacco, groundnuts, vegetables, macadamia, citrus), livestock (cattle/Boran/Mashona/Brahman, Boer goats, broiler/layer poultry, pigs), pest control (fall armyworm, bollworms, aphids, tick-borne diseases like Theileriosis/January disease), irrigation systems (drip, pivot, solar borehole), and farm agribusiness financial planning.
 
 Guidelines for your responses:
@@ -37,7 +55,7 @@ Guidelines for your responses:
 
 const FALLBACK_REPLY = `### 🌾 Farm AI Notice
 
-I encountered a network delay while connecting to the agronomy service. However, here is our standard guidance:
+The live Farm AI service is unavailable right now. Here is standard agronomy guidance while you retry:
 
 1. Ensure continuous crop scouting for foliar pests (Fall armyworm, red spider mites).
 2. Verify soil moisture at 10-15cm root depth before fertilizer top-dressing.
@@ -46,6 +64,19 @@ I encountered a network delay while connecting to the agronomy service. However,
 export const handler = async (event: NetlifyHandlerEvent) => {
   if (event.httpMethod !== 'POST') {
     return { statusCode: 405, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ error: 'Method not allowed.' }) };
+  }
+
+  const clientKey = String(
+    event.headers?.['x-nf-client-connection-ip']
+    || event.headers?.['x-forwarded-for']?.split(',')[0]
+    || 'unknown',
+  ).trim();
+  if (isRateLimited(clientKey)) {
+    return {
+      statusCode: 429,
+      headers: { 'Content-Type': 'application/json', 'Retry-After': '60' },
+      body: JSON.stringify({ error: 'Too many Farm AI requests. Please wait a minute and try again.' }),
+    };
   }
 
   let body: Record<string, unknown> = {};
@@ -59,7 +90,7 @@ export const handler = async (event: NetlifyHandlerEvent) => {
   const imageBase64 = typeof body.imageBase64 === 'string' ? body.imageBase64 : '';
   const history = Array.isArray(body.conversationHistory) ? (body.conversationHistory as ChatHistoryItem[]) : [];
 
-  if (message.length > 4000 || imageBase64.length > 12_000_000) {
+  if (message.length > 4000 || imageBase64.length > 5_000_000) {
     return { statusCode: 400, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ error: 'Message or image is outside the allowed size.' }) };
   }
   if (!message.trim() && !imageBase64) {

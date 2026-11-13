@@ -16,16 +16,6 @@ import { Product, ProductCategory } from '../../types';
 import { VerificationBadge } from '../common/VerificationBadge';
 import { ProductDetailModal } from './ProductDetailModal';
 
-const CATEGORIES: (ProductCategory | 'All')[] = [
-  'All',
-  'Grains & Cereals',
-  'Horticulture & Vegetables',
-  'Legumes & Oilseeds',
-  'Fruits & Citrus',
-  'Livestock & Poultry',
-  'Tubers & Roots',
-];
-
 export const Marketplace: React.FC = () => {
   const {
     products,
@@ -42,6 +32,11 @@ export const Marketplace: React.FC = () => {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedProvince, setSelectedProvince] = useState('All');
   const [organicOnly, setOrganicOnly] = useState(false);
+
+  const categoryNames: string[] = Array.from(
+    new Set<string>(products.map((product) => String(product.category || '')).filter(Boolean)),
+  );
+  const categories = ['All', ...categoryNames.sort((a, b) => a.localeCompare(b))] as (ProductCategory | 'All')[];
 
   // Filter products
   const filteredProducts = products.filter((prod) => {
@@ -78,7 +73,10 @@ export const Marketplace: React.FC = () => {
             </span>
           </div>
           <p className="text-xs sm:text-sm text-stone-500 font-medium mt-1">
-            Source verified Zimbabwean agricultural commodities, grains, horticulture & livestock directly from farm gates.
+            Source Zimbabwean agricultural commodities, grains, horticulture and livestock directly from farm gates.
+          </p>
+          <p className="text-[11px] text-amber-700 font-medium mt-1">
+            Listings and inquiries are cached on this device; server synchronisation is best-effort.
           </p>
         </div>
 
@@ -153,7 +151,7 @@ export const Marketplace: React.FC = () => {
 
         {/* Category Pills */}
         <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pt-1">
-          {CATEGORIES.map((cat) => (
+          {categories.map((cat) => (
             <button
               key={cat}
               onClick={() => setSelectedCategory(cat)}
@@ -181,7 +179,7 @@ export const Marketplace: React.FC = () => {
             {/* Image Container */}
             <div className="relative h-44 w-full bg-stone-900 overflow-hidden">
               <img
-                src={product.images[0]}
+                src={product.images?.[0] || '/images/zimbabwe/farm-landscape.svg'}
                 alt={product.name}
                 className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
               />
@@ -189,7 +187,13 @@ export const Marketplace: React.FC = () => {
 
               {/* Badges on image */}
               <div className="absolute top-2.5 left-2.5 flex flex-wrap gap-1">
-                <VerificationBadge type="verified_product" size="sm" />
+                {product.isVerified || product.farmerVerified ? (
+                  <VerificationBadge type="verified_product" size="sm" />
+                ) : (
+                  <span className="px-2.5 py-0.5 rounded-full border border-amber-200 bg-amber-50 text-[10px] font-black text-amber-800">
+                    Unverified listing
+                  </span>
+                )}
                 {product.organic && (
                   <span className="px-2.5 py-0.5 rounded-full bg-[#1B4332] text-[#E9EDC9] border border-[#81B29A]/40 text-[10px] font-black">
                     Organic
@@ -223,7 +227,7 @@ export const Marketplace: React.FC = () => {
                 <div>
                   <span className="text-[10px] text-stone-400 font-bold block uppercase tracking-wider">Asking Price</span>
                   <span className="text-base font-black text-[#1B4332]">
-                    ${product.pricePerUnit} <span className="text-xs font-medium text-stone-400">/{product.unit}</span>
+                    ${product.pricePerUnit ?? product.price ?? 0} <span className="text-xs font-medium text-stone-400">/{product.unit}</span>
                   </span>
                 </div>
 

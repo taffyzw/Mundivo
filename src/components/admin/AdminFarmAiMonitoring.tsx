@@ -3,20 +3,16 @@ import {
   Bot,
   Activity,
   Sparkles,
-  Zap,
-  CheckCircle2,
   AlertTriangle,
   Search,
-  MessageSquare,
-  Clock,
-  ThumbsUp,
+  ShieldAlert,
   Cpu,
   RefreshCw,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 
 export const AdminFarmAiMonitoring: React.FC = () => {
-  const { farmAiMetrics, aiMessages, showToast } = useApp();
+  const { farmAiMetrics, showToast } = useApp();
   const [searchQuery, setSearchQuery] = useState('');
 
   const sampleRecentAiQueries = [
@@ -70,13 +66,13 @@ export const AdminFarmAiMonitoring: React.FC = () => {
             Farm AI & Agronomy Assistant Intelligence
           </h2>
           <p className="text-xs text-slate-500 mt-1">
-            Audit agronomy query safety, inference token volume, response latency, and farmer advisory queries.
+            Review recorded Farm AI activity and inspect sample agronomy interactions. The query stream below is illustrative demo data, not a live production log.
           </p>
         </div>
 
         <div className="flex items-center gap-2">
           <button
-            onClick={() => showToast('AI Agronomy Engine Cache flushed and re-indexed with Agritex handbook.', 'success')}
+            onClick={() => showToast('No server-side Farm AI cache is connected in this deployment.', 'info')}
             className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs rounded-xl transition-colors flex items-center gap-1.5"
           >
             <RefreshCw className="w-3.5 h-3.5" />
@@ -99,7 +95,7 @@ export const AdminFarmAiMonitoring: React.FC = () => {
             </div>
           </div>
           <div className="mt-2 text-2xl font-black text-slate-900">{farmAiMetrics.totalQueries.toLocaleString()}</div>
-          <span className="text-xs text-slate-500 mt-1 block">+18% this month</span>
+          <span className="text-xs text-slate-500 mt-1 block">{farmAiMetrics.totalConversations.toLocaleString()} conversations recorded</span>
         </div>
 
         <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
@@ -110,29 +106,31 @@ export const AdminFarmAiMonitoring: React.FC = () => {
             </div>
           </div>
           <div className="mt-2 text-2xl font-black text-emerald-700">{farmAiMetrics.uptimePercent}%</div>
-          <span className="text-xs text-emerald-600 font-semibold mt-1 block">Zero Outages Recorded</span>
+          <span className="text-xs text-emerald-600 font-semibold mt-1 block">Recorded uptime</span>
         </div>
 
         <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">Avg Latency</span>
+            <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">Error Rate</span>
             <div className="w-8 h-8 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
-              <Zap className="w-4 h-4" />
+              <AlertTriangle className="w-4 h-4" />
             </div>
           </div>
-          <div className="mt-2 text-2xl font-black text-blue-700">{farmAiMetrics.averageLatencySeconds}s</div>
-          <span className="text-xs text-slate-500 mt-1 block">Sub-2s Real-time streaming</span>
+          <div className="mt-2 text-2xl font-black text-blue-700">{farmAiMetrics.errorRate}%</div>
+          <span className="text-xs text-slate-500 mt-1 block">Failed or rejected AI requests</span>
         </div>
 
         <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">Satisfaction Rating</span>
+            <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">Flagged Interactions</span>
             <div className="w-8 h-8 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center">
-              <ThumbsUp className="w-4 h-4" />
+              <ShieldAlert className="w-4 h-4" />
             </div>
           </div>
-          <div className="mt-2 text-2xl font-black text-amber-700">{farmAiMetrics.satisfactionScore}/5.0</div>
-          <span className="text-xs text-slate-500 mt-1 block">From 180+ farmer reviews</span>
+          <div className="mt-2 text-2xl font-black text-amber-700">{farmAiMetrics.flaggedInteractions.length}</div>
+          <span className="text-xs text-slate-500 mt-1 block">
+            {farmAiMetrics.flaggedInteractions.filter(item => item.status === 'pending').length} awaiting review
+          </span>
         </div>
       </div>
 
@@ -140,7 +138,7 @@ export const AdminFarmAiMonitoring: React.FC = () => {
       <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
         <h3 className="font-bold text-slate-900 text-base">Top Agronomic Subject Distribution</h3>
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
-          {farmAiMetrics.commonTopics.map(topic => (
+          {farmAiMetrics.topTopics.map(topic => (
             <div key={topic.topic} className="p-3.5 bg-slate-50 rounded-xl border border-slate-100 space-y-1">
               <span className="font-bold text-slate-800 text-xs block truncate">{topic.topic}</span>
               <div className="flex items-center justify-between text-[11px] text-slate-500">
@@ -155,7 +153,7 @@ export const AdminFarmAiMonitoring: React.FC = () => {
       {/* Live Query Log Table */}
       <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
         <div className="p-5 border-b border-slate-100 flex items-center justify-between">
-          <h3 className="font-bold text-slate-900 text-base">Audited Agronomy Interaction Stream</h3>
+          <h3 className="font-bold text-slate-900 text-base">Sample Agronomy Interaction Examples</h3>
           <div className="w-72 relative">
             <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
             <input

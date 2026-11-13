@@ -13,7 +13,6 @@ import {
   TrendingUp,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
-import { VerificationBadge } from '../common/VerificationBadge';
 
 export const MessagingCenter: React.FC = () => {
   const {
@@ -84,6 +83,9 @@ export const MessagingCenter: React.FC = () => {
               className="w-full pl-8 pr-3 py-2 text-xs rounded-xl border border-gray-200 bg-white text-[#2D312E] focus:outline-hidden focus:ring-2 focus:ring-[#1B4332] font-medium"
             />
           </div>
+          <p className="rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-[10px] font-semibold leading-snug text-amber-800">
+            Messages are saved on this device until live messaging delivery is connected.
+          </p>
         </div>
 
         {/* Thread Item List */}
@@ -107,7 +109,12 @@ export const MessagingCenter: React.FC = () => {
               ? currentUser.role === 'farmer'
                 ? matchInfo.investorAvatar
                 : matchInfo.farmerAvatar
-              : 'https://images.unsplash.com/photo-1542838132-92c53300491e?w=300&auto=format&fit=crop&q=80';
+              : '/images/demo/people/zimbabwean-horticulture-farmer.webp';
+
+            const searchText = `${title} ${subtitle} ${lastMsg?.text || ''}`.toLowerCase();
+            if (searchFilter.trim() && !searchText.includes(searchFilter.trim().toLowerCase())) {
+              return null;
+            }
 
             const isSelected = activeThreadId === threadKey;
 
@@ -167,7 +174,7 @@ export const MessagingCenter: React.FC = () => {
                         ? currentUser.role === 'farmer'
                           ? activeMatch.investorAvatar
                           : activeMatch.farmerAvatar
-                        : 'https://images.unsplash.com/photo-1542838132-92c53300491e?w=300&auto=format&fit=crop&q=80'
+                        : '/images/demo/people/zimbabwean-horticulture-farmer.webp'
                     }
                     alt="Partner"
                     className="w-10 h-10 rounded-full object-cover border border-gray-300"
@@ -183,7 +190,6 @@ export const MessagingCenter: React.FC = () => {
                           : activeMatch.farmName
                         : 'Marketplace Buyer'}
                     </h3>
-                    <VerificationBadge type="verified_farmer" size="sm" showLabel={false} />
                   </div>
                   <p className="text-[11px] text-stone-500 font-medium">
                     {activeMatch ? `Matched on ${activeMatch.farmName}` : 'Marketplace Transaction Channel'}

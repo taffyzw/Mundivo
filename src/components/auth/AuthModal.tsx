@@ -118,9 +118,9 @@ export const AuthModal: React.FC = () => {
         } else if (status === 429 || code === 'over_email_send_rate_limit' || code === 'over_request_rate_limit') {
           setError('Too many reset requests sent. Please wait about a minute before trying again.');
         } else if (status === 403 || code === 'email_address_not_authorized') {
-          setError('Password reset email delivery is not enabled for this address yet. Please contact Farnivo support.');
+          setError('Password reset email delivery is not enabled for this address yet. Please contact Mundivo support.');
         } else if (code === 'user_not_found' || message.includes('user not found') || message.includes('email not found')) {
-          setError('No Farnivo account is registered for this email address.');
+          setError('No Mundivo account is registered for this email address.');
         } else {
           setError('We could not send a password reset email. Please try again.');
         }
@@ -155,7 +155,7 @@ export const AuthModal: React.FC = () => {
           showToast('Account created. Check your email and confirm your account before signing in.', 'info');
           return;
         }
-        showToast(`Welcome to Farnivo, ${name.trim()}.`, 'success');
+        showToast(`Welcome to Mundivo, ${name.trim()}.`, 'success');
       }
       setPassword(''); setIsAuthModalOpen(false);
     } catch (err) {
@@ -184,15 +184,15 @@ export const AuthModal: React.FC = () => {
     <div className="fixed inset-0 z-[60] flex items-center justify-center overflow-y-auto p-4 bg-[#10261c]/75 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="auth-title">
       <div className="w-full max-w-4xl my-auto bg-white rounded-[28px] shadow-2xl overflow-hidden grid md:grid-cols-[.92fr_1.08fr]">
         <aside className="hidden md:flex relative min-h-[560px] bg-[#1B4332] overflow-hidden p-9 text-white flex-col justify-between">
-          <img src="/images/farnivo-zimbabwe-farm-hero.png" alt="Zimbabwean farmers tending a maize crop" className="absolute inset-0 h-full w-full object-cover opacity-45" />
+          <img src="/images/demo/farms/zimbabwe-maize-irrigation-hero.webp" alt="Zimbabwean farmers tending an irrigated maize crop" className="absolute inset-0 h-full w-full object-cover opacity-45" />
           <div className="absolute inset-0 bg-gradient-to-b from-[#10261c]/75 via-[#1B4332]/35 to-[#10261c]/90" />
-          <div className="relative flex items-center gap-2"><Sprout className="text-[#E9EDC9]" /><span className="font-black text-lg">Farnivo</span></div>
+          <div className="relative flex items-center gap-2"><Sprout className="text-[#E9EDC9]" /><span className="font-black text-lg">Mundivo</span></div>
           <div className="relative space-y-4"><span className="inline-flex rounded-full bg-white/15 border border-white/20 px-3 py-1 text-[10px] font-black uppercase tracking-widest">Zimbabwean agriculture, trusted globally</span><h2 className="text-3xl font-black leading-tight">Built for the people growing Zimbabwe’s future.</h2><p className="text-sm text-white/85 leading-relaxed">Role-specific workspaces, verification pathways, and clear investment records—designed for farm gates and global capital alike.</p></div>
           <div className="relative flex items-center gap-2 text-xs text-[#E9EDC9]"><ShieldCheck size={16} /> Passwords are protected on the server. Your session is private.</div>
         </aside>
         <div className="p-6 sm:p-9 relative">
           <button onClick={() => setIsAuthModalOpen(false)} aria-label="Close sign in" className="absolute right-5 top-5 p-2 rounded-lg text-stone-400 hover:bg-stone-100 hover:text-stone-700"><X size={20} /></button>
-          <div className="mb-6 pr-8"><div className="md:hidden flex items-center gap-2 text-[#1B4332] mb-5"><Sprout size={20} /><span className="font-black">Farnivo</span></div><p className="text-[10px] uppercase tracking-[0.16em] font-black text-[#718355] mb-2">Secure access</p><h3 id="auth-title" className="text-2xl font-black text-[#1B4332]">{mode === 'login' ? 'Welcome back' : mode === 'reset' ? 'Reset your password' : mode === 'recovery' ? 'Set new password' : 'Create your Farnivo account'}</h3><p className="mt-1 text-sm text-stone-600">{mode === 'reset' ? 'Enter your email and we will send you a secure password reset link.' : mode === 'recovery' ? 'Choose a new password for your Farnivo account.' : 'Choose the workspace that matches how you participate in agriculture.'}</p></div>
+          <div className="mb-6 pr-8"><div className="md:hidden flex items-center gap-2 text-[#1B4332] mb-5"><Sprout size={20} /><span className="font-black">Mundivo</span></div><p className="text-[10px] uppercase tracking-[0.16em] font-black text-[#718355] mb-2">Secure access</p><h3 id="auth-title" className="text-2xl font-black text-[#1B4332]">{mode === 'login' ? 'Welcome back' : mode === 'reset' ? 'Reset your password' : mode === 'recovery' ? 'Set new password' : 'Create your Mundivo account'}</h3><p className="mt-1 text-sm text-stone-600">{mode === 'reset' ? 'Enter your email and we will send you a secure password reset link.' : mode === 'recovery' ? 'Choose a new password for your Mundivo account.' : 'Choose the workspace that matches how you participate in agriculture.'}</p></div>
           {mode !== 'recovery' && <div className="grid grid-cols-2 rounded-xl bg-stone-100 p-1 mb-5">{(['login', 'signup'] as const).map((item) => <button key={item} onClick={() => switchMode(item)} className={`rounded-lg py-2 text-xs font-black ${mode === item ? 'bg-white text-[#1B4332] shadow-sm' : 'text-stone-500'}`}>{item === 'login' ? 'Sign in' : 'Register'}</button>)}</div>}
           <form onSubmit={handleSubmit} className="space-y-4" noValidate>
             {mode === 'signup' && <div><label className="block text-xs font-bold text-stone-700 mb-1.5">Full name</label><div className="relative"><UserIcon size={16} className="absolute left-3 top-3 text-stone-400" /><input required minLength={2} maxLength={100} value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" placeholder="e.g. Farai Nyoni" className="w-full rounded-xl border border-stone-300 py-2.5 pl-9 pr-3 text-sm focus:border-[#1B4332] focus:outline-none focus:ring-2 focus:ring-[#81B29A]/30" /></div></div>}

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Check,
   ChevronRight,
@@ -12,28 +12,58 @@ import {
   AlertCircle,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
+import type { FarmerProfile } from '../../types';
+import {
+  FARMER_DOCUMENT_ACCEPT,
+  FARMER_DOCUMENT_MAX_BYTES,
+  formatFarmerDocumentSize,
+  validateFarmerDocumentFile,
+} from '../../lib/farmerDocuments';
+
+type LandTenureOption = '99-Year Lease' | 'Title Deed' | 'A2 Offer Letter';
+
+const toLandTenureOption = (value: string | undefined): LandTenureOption | '' => {
+  if (value === '99-Year Lease' || value === 'Title Deed' || value === 'A2 Offer Letter') return value;
+  // Accept the longer labels used by older opportunities/imports as well.
+  if (value === 'Freehold Title Deed') return 'Title Deed';
+  if (value === '99-Year Leasehold') return '99-Year Lease';
+  if (value === 'A2 Agricultural Permit') return 'A2 Offer Letter';
+  // Never guess a tenure type when the database/profile has no value.
+  return '';
+};
+
+const isValidNumber = (value: number | ''): value is number =>
+  typeof value === 'number' && Number.isFinite(value);
 
 export const FarmerOnboarding: React.FC = () => {
-  const { currentUser, farmerProfile, saveFarmerProfile, uploadFarmerDocument, setActiveTab, showToast, completeOnboarding } = useApp();
+  const { farmerProfile, saveFarmerProfile, uploadFarmerDocument, setActiveTab, showToast, completeOnboarding } = useApp();
 
   const [step, setStep] = useState(1);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submissionStage, setSubmissionStage] = useState<'idle' | 'saving' | 'uploading'>('idle');
+  const submitInFlightRef = useRef(false);
   const [uploadError, setUploadError] = useState('');
 
-  // Load existing profile or use defaults
+  // Load existing values only. Missing database fields stay blank rather than
+  // being replaced with invented tenure or financial defaults.
   const [farmName, setFarmName] = useState(farmerProfile?.farmName || '');
-  const [province, setProvince] = useState(farmerProfile?.province || 'Mashonaland Central');
+  const [province, setProvince] = useState(farmerProfile?.province || '');
   const [location, setLocation] = useState(farmerProfile?.location || '');
-  const [farmSizeHectares, setFarmSizeHectares] = useState(farmerProfile?.farmSizeHa || 50);
-  const [landTenure, setLandTenure] = useState<'99-Year Lease' | 'Title Deed' | 'A2 Offer Letter'>(
-    (farmerProfile?.farmingType === 'Commercial' ? '99-Year Lease' : 'A2 Offer Letter') as any
+  const [farmSizeHectares, setFarmSizeHectares] = useState(farmerProfile?.farmSizeHa ?? 0);
+  const [farmingType, setFarmingType] = useState<FarmerProfile['farmingType'] | ''>(
+    farmerProfile?.farmingType || ''
   );
-  const [leaseNumber, setLeaseNumber] = useState('');
-  const [selectedCrops, setSelectedCrops] = useState<string[]>(farmerProfile?.crops || ['Maize']);
-  const [fundingRequired, setFundingRequired] = useState(farmerProfile?.farmSizeHa ? 35000 : 0);
-  const [projectedReturnPercent, setProjectedReturnPercent] = useState(18.5);
-  const [expectedDurationMonths, setExpectedDurationMonths] = useState(9);
-  const [purpose, setPurpose] = useState('');
+  const [landTenure, setLandTenure] = useState<LandTenureOption | ''>(
+    toLandTenureOption(farmerProfile?.landTenure)
+  );
+  const [leaseNumber, setLeaseNumber] = useState(farmerProfile?.leaseNumber || '');
+  const [selectedCrops, setSelectedCrops] = useState<string[]>(farmerProfile?.crops || []);
+  const [fundingRequired, setFundingRequired] = useState<number | ''>(farmerProfile?.fundingRequired ?? '');
+  const [projectedReturnPercent, setProjectedReturnPercent] = useState<number | ''>(farmerProfile?.projectedReturnPercent ?? '');
+  const [expectedDurationMonths, setExpectedDurationMonths] = useState<number | ''>(farmerProfile?.expectedDurationMonths ?? '');
+  const [purpose, setPurpose] = useState(
+    farmerProfile?.purpose || farmerProfile?.description || ''
+  );
   const [verificationFile, setVerificationFile] = useState<File | null>(null);
 
   useEffect(() => {
@@ -42,7 +72,14 @@ export const FarmerOnboarding: React.FC = () => {
     setProvince(farmerProfile.province);
     setLocation(farmerProfile.location);
     setFarmSizeHectares(farmerProfile.farmSizeHa);
+    setFarmingType(farmerProfile.farmingType || '');
+    setLandTenure(toLandTenureOption(farmerProfile.landTenure));
+    setLeaseNumber(farmerProfile.leaseNumber || '');
     setSelectedCrops(farmerProfile.crops);
+    setFundingRequired(farmerProfile.fundingRequired ?? '');
+    setProjectedReturnPercent(farmerProfile.projectedReturnPercent ?? '');
+    setExpectedDurationMonths(farmerProfile.expectedDurationMonths ?? '');
+    setPurpose(farmerProfile.purpose || farmerProfile.description || '');
   }, [farmerProfile]);
 
   const handleToggleCrop = (crop: string) => {
@@ -53,9 +90,28 @@ export const FarmerOnboarding: React.FC = () => {
     }
   };
 
+  const handleVerificationFileChange = (file: File | undefined) => {
+    setUploadError('');
+    if (!file) {
+      setVerificationFile(null);
+      return;
+    }
+    try {
+      validateFarmerDocumentFile(file);
+      setVerificationFile(file);
+    } catch (error) {
+      setVerificationFile(null);
+      setUploadError(error instanceof Error ? error.message : 'That verification file could not be accepted.');
+    }
+  };
+
   const validateStep1 = (): boolean => {
     if (!farmName.trim()) {
       showToast('Farm name is required.', 'error');
+      return false;
+    }
+    if (!province) {
+      showToast('Select your province.', 'error');
       return false;
     }
     if (!location.trim()) {
@@ -64,6 +120,10 @@ export const FarmerOnboarding: React.FC = () => {
     }
     if (farmSizeHectares < 1) {
       showToast('Farm size must be at least 1 hectare.', 'error');
+      return false;
+    }
+    if (!farmingType) {
+      showToast('Select your farming type.', 'error');
       return false;
     }
     return true;
@@ -82,15 +142,15 @@ export const FarmerOnboarding: React.FC = () => {
   };
 
   const validateStep3 = (): boolean => {
-    if (fundingRequired < 1000) {
+    if (!isValidNumber(fundingRequired) || fundingRequired < 1000) {
       showToast('Funding target must be at least $1,000.', 'error');
       return false;
     }
-    if (projectedReturnPercent < 5 || projectedReturnPercent > 40) {
+    if (!isValidNumber(projectedReturnPercent) || projectedReturnPercent < 5 || projectedReturnPercent > 40) {
       showToast('Projected return should be between 5% and 40%.', 'error');
       return false;
     }
-    if (expectedDurationMonths < 3 || expectedDurationMonths > 36) {
+    if (!isValidNumber(expectedDurationMonths) || expectedDurationMonths < 3 || expectedDurationMonths > 36) {
       showToast('Expected duration should be between 3 and 36 months.', 'error');
       return false;
     }
@@ -104,10 +164,22 @@ export const FarmerOnboarding: React.FC = () => {
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    if (!validateStep3()) return;
+    if (submitInFlightRef.current || isSubmitting) return;
+    if (!validateStep1() || !validateStep2() || !validateStep3()) return;
 
+    // The validation above guarantees these values, but keep the types honest
+    // for the save payload without replacing missing data with invented values.
+    const fundingTarget = fundingRequired as number;
+    const projectedReturn = projectedReturnPercent as number;
+    const expectedDuration = expectedDurationMonths as number;
+    const selectedLandTenure = landTenure as LandTenureOption;
+
+    submitInFlightRef.current = true;
     setIsSubmitting(true);
+    setSubmissionStage('saving');
     setUploadError('');
+
+    let registrationCompleted = false;
 
     try {
       // Save farm profile first
@@ -116,15 +188,15 @@ export const FarmerOnboarding: React.FC = () => {
         location: location.trim(),
         province,
         farmSizeHa: farmSizeHectares,
-        landTenure,
+        landTenure: selectedLandTenure,
         leaseNumber: leaseNumber.trim(),
         crops: selectedCrops,
-        fundingRequired,
-        projectedReturnPercent,
-        expectedDurationMonths,
+        fundingRequired: fundingTarget,
+        projectedReturnPercent: projectedReturn,
+        expectedDurationMonths: expectedDuration,
         purpose: purpose.trim(),
-        experienceYears: 5,
-        farmingType: 'Commercial',
+        experienceYears: farmerProfile?.experienceYears ?? 0,
+        farmingType: farmingType || 'Commercial',
         livestock: [],
         description: purpose.trim(),
         uniqueFeatures: [],
@@ -138,12 +210,30 @@ export const FarmerOnboarding: React.FC = () => {
         setUploadError(profileSaveResult.error || 'Failed to save farm details');
         return;
       }
+      if (profileSaveResult.warning) {
+        showToast(profileSaveResult.warning, 'warning');
+      }
+
+      // Farm registration is complete once the farm row and the durable
+      // onboarding flag are saved. A later optional document failure must not
+      // send the farmer through registration again.
+      const onboardingResult = await completeOnboarding();
+      if (!onboardingResult.success) {
+        setUploadError(onboardingResult.error || 'Farm details were saved, but we could not confirm onboarding completion. Please retry.');
+        return;
+      }
+
+      // From here registration is durable. Keep the form locked so a second
+      // submission cannot start while navigation is pending.
+      registrationCompleted = true;
 
       // Upload verification document if provided
       if (verificationFile) {
-        const docUploadResult = await uploadFarmerDocument(verificationFile, landTenure);
+        setSubmissionStage('uploading');
+        const docUploadResult = await uploadFarmerDocument(verificationFile, selectedLandTenure);
         if (!docUploadResult.success) {
-          setUploadError(docUploadResult.error || 'Document upload failed, but farm details were saved');
+          setUploadError(`Farm registration is complete. Verification document upload could not be completed: ${docUploadResult.error || 'please try again later.'}`);
+          showToast('Farm registration is complete. You can upload the verification document later.', 'warning');
           setTimeout(() => {
             setActiveTab('farmer-dashboard');
           }, 2000);
@@ -152,12 +242,17 @@ export const FarmerOnboarding: React.FC = () => {
       }
 
       showToast('Farm profile completed and saved!', 'success');
-      completeOnboarding();
       setTimeout(() => {
         setActiveTab('farmer-dashboard');
       }, 1500);
+    } catch {
+      setUploadError('We could not complete farm registration. Please check your connection and try again.');
     } finally {
-      setIsSubmitting(false);
+      if (!registrationCompleted) {
+        submitInFlightRef.current = false;
+        setIsSubmitting(false);
+        setSubmissionStage('idle');
+      }
     }
   };
 
@@ -174,10 +269,10 @@ export const FarmerOnboarding: React.FC = () => {
           {step === 3 && 'Funding Goal & Documentation'}
         </h1>
         <p className="text-xs sm:text-sm text-stone-500 max-w-md mx-auto">
-          Create your verified farm profile to get matched with accredited agricultural investors.
+          Create your farm profile to get matched with accredited agricultural investors.
         </p>
         <button type="button" onClick={() => setActiveTab('farmer-dashboard')} className="text-xs font-bold text-stone-500 hover:text-emerald-700">
-          Save and finish later
+          Exit without saving
         </button>
       </div>
 
@@ -203,6 +298,7 @@ export const FarmerOnboarding: React.FC = () => {
                   onChange={(e) => setProvince(e.target.value)}
                   className="w-full p-3 rounded-xl border border-stone-300 text-sm bg-white text-stone-900 font-medium focus:ring-2 focus:ring-emerald-600 focus:outline-none"
                 >
+                  <option value="">Select province</option>
                   <option value="Mashonaland Central">Mashonaland Central</option>
                   <option value="Mashonaland East">Mashonaland East</option>
                   <option value="Manicaland">Manicaland</option>
@@ -223,6 +319,23 @@ export const FarmerOnboarding: React.FC = () => {
                   placeholder="Bindura, Harare, etc."
                   className="w-full p-3 rounded-xl border border-stone-300 text-sm text-stone-900 focus:ring-2 focus:ring-emerald-600 focus:outline-none"
                 />
+              </div>
+
+              <div className="space-y-1">
+                <label className="block text-xs font-bold text-stone-700 uppercase">Farming Type</label>
+                <select
+                  value={farmingType}
+                  onChange={(e) => setFarmingType(e.target.value as FarmerProfile['farmingType'] | '')}
+                  className="w-full p-3 rounded-xl border border-stone-300 text-sm bg-white text-stone-900 font-medium focus:ring-2 focus:ring-emerald-600 focus:outline-none"
+                >
+                  <option value="">Select farming type</option>
+                  <option value="Commercial">Commercial</option>
+                  <option value="Smallholder">Smallholder</option>
+                  <option value="A2 Resettlement">A2 Resettlement</option>
+                  <option value="Horticulture">Horticulture</option>
+                  <option value="Mixed Farming">Mixed Farming</option>
+                  <option value="Organic">Organic</option>
+                </select>
               </div>
             </div>
 
@@ -359,7 +472,8 @@ export const FarmerOnboarding: React.FC = () => {
                   min={1000}
                   step={500}
                   value={fundingRequired}
-                  onChange={(e) => setFundingRequired(Number(e.target.value))}
+                  placeholder="e.g. 35000"
+                  onChange={(e) => setFundingRequired(e.target.value === '' ? '' : Number(e.target.value))}
                   className="w-full p-3 rounded-xl border border-stone-300 text-sm font-black text-emerald-900 focus:ring-2 focus:ring-emerald-600 focus:outline-none"
                 />
               </div>
@@ -374,7 +488,8 @@ export const FarmerOnboarding: React.FC = () => {
                   max={40}
                   step={0.5}
                   value={projectedReturnPercent}
-                  onChange={(e) => setProjectedReturnPercent(Number(e.target.value))}
+                  placeholder="e.g. 18.5"
+                  onChange={(e) => setProjectedReturnPercent(e.target.value === '' ? '' : Number(e.target.value))}
                   className="w-full p-3 rounded-xl border border-stone-300 text-sm font-black text-emerald-900 focus:ring-2 focus:ring-emerald-600 focus:outline-none"
                 />
               </div>
@@ -389,7 +504,8 @@ export const FarmerOnboarding: React.FC = () => {
                 min={3}
                 max={36}
                 value={expectedDurationMonths}
-                onChange={(e) => setExpectedDurationMonths(Number(e.target.value))}
+                placeholder="e.g. 9"
+                onChange={(e) => setExpectedDurationMonths(e.target.value === '' ? '' : Number(e.target.value))}
                 className="w-full p-3 rounded-xl border border-stone-300 text-sm font-bold text-stone-900 focus:ring-2 focus:ring-emerald-600 focus:outline-none"
               />
             </div>
@@ -414,14 +530,19 @@ export const FarmerOnboarding: React.FC = () => {
                   Upload Verification Document (Optional)
                 </label>
                 <p className="text-[11px] text-stone-500">
-                  Accepted: PDF, JPG, PNG, DOC, DOCX (Max 10MB). Land tenure documents expedite verification.
+                  Accepted: PDF, JPG, PNG, DOC, DOCX (Max {Math.round(FARMER_DOCUMENT_MAX_BYTES / 1024 / 1024)} MB).
+                  Land tenure documents expedite verification. Uploading does not verify the document automatically.
                 </p>
               </div>
               <div className="relative">
                 <input
                   type="file"
-                  onChange={(e) => setVerificationFile(e.target.files?.[0] || null)}
-                  accept=".pdf,.jpg,.jpeg,.png,.doc,.docx"
+                  onChange={(e) => {
+                    handleVerificationFileChange(e.target.files?.[0]);
+                    e.currentTarget.value = '';
+                  }}
+                  accept={FARMER_DOCUMENT_ACCEPT}
+                  disabled={isSubmitting}
                   className="block w-full text-sm text-stone-500
                     file:mr-4 file:py-2 file:px-4
                     file:rounded-lg file:border-0
@@ -433,7 +554,7 @@ export const FarmerOnboarding: React.FC = () => {
               </div>
               {verificationFile && (
                 <p className="text-xs text-emerald-700 font-semibold">
-                  ✓ {verificationFile.name} ({(verificationFile.size / 1024 / 1024).toFixed(2)} MB)
+                  ✓ {verificationFile.name} ({formatFarmerDocumentSize(verificationFile.size)})
                 </p>
               )}
             </div>
@@ -453,7 +574,13 @@ export const FarmerOnboarding: React.FC = () => {
                 className="px-6 py-3 rounded-xl bg-emerald-700 hover:bg-emerald-800 disabled:opacity-60 text-white font-black text-sm shadow-md flex items-center gap-2 transition-colors"
               >
                 <Check size={18} />
-                <span>{isSubmitting ? 'Saving & Publishing...' : 'Save Farm Profile & Publish'}</span>
+                <span>
+                  {isSubmitting
+                    ? submissionStage === 'uploading'
+                      ? 'Uploading verification document…'
+                      : 'Saving farm profile…'
+                    : 'Save Farm Profile & Publish'}
+                </span>
               </button>
             </div>
           </form>

@@ -1,12 +1,10 @@
 import React, { useState } from 'react';
 import {
   User as UserIcon,
-  ShieldCheck,
   MapPin,
   Phone,
   Mail,
   FileText,
-  Upload,
   CheckCircle2,
   AlertTriangle,
   RotateCcw,
@@ -20,8 +18,10 @@ import {
   Settings,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
+import { supabase } from '../../lib/supabase';
 import { UserRole } from '../../types';
 import { VerificationBadge } from '../common/VerificationBadge';
+import { FarmerDocumentsPanel } from '../dashboard/FarmerDocumentsPanel';
 
 export const ProfileView: React.FC = () => {
   const {
@@ -29,7 +29,6 @@ export const ProfileView: React.FC = () => {
     setCurrentUser,
     switchUserRole,
     currentRole,
-    submitVerificationDoc,
     showToast,
     setActiveTab,
     notifications,
@@ -48,29 +47,74 @@ export const ProfileView: React.FC = () => {
   const [phone, setPhone] = useState(currentUser.phone);
   const [city, setCity] = useState(currentUser.city);
   const [bio, setBio] = useState(currentUser.bio);
+  const [isSavingProfile, setIsSavingProfile] = useState(false);
+  const [profileSaveError, setProfileSaveError] = useState<string | null>(null);
 
-  const [docType, setDocType] = useState('99-Year Lease / Title Deed');
-  const [docNumber, setDocNumber] = useState('');
-  const [fileName, setFileName] = useState('');
+  const locationLabel = currentUser.city && currentUser.city.trim().toLowerCase() !== 'zimbabwe'
+    ? `${currentUser.city}, Zimbabwe`
+    : 'Zimbabwe';
 
-  const handleSaveProfile = (e: React.FormEvent) => {
+  const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
-    setCurrentUser({
-      ...currentUser,
-      name,
-      phone,
-      city,
-      bio,
-    });
-    showToast('Profile information updated successfully', 'success');
-  };
+    if (isSavingProfile) return;
 
-  const handleUploadDoc = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!docNumber) return;
-    submitVerificationDoc(docType, docNumber, fileName || 'uploaded_deed_document.pdf');
-    setDocNumber('');
-    setFileName('');
+    const trimmedName = name.trim();
+    if (!trimmedName) {
+      setProfileSaveError('Enter your full name before saving.');
+      return;
+    }
+
+    setIsSavingProfile(true);
+    setProfileSaveError(null);
+
+    const nameParts = trimmedName.split(/\s+/);
+    const firstName = nameParts[0] || trimmedName;
+    const lastName = nameParts.slice(1).join(' ');
+
+    try {
+      // Phone, city and bio have no guaranteed columns in the shared
+      // `profiles` table, so persist the editable profile in the authenticated
+      // user's metadata. This is server-backed and survives refreshes without
+      // assuming a database schema that the repository cannot verify.
+      const { error } = await supabase.auth.updateUser({
+        data: {
+          full_name: trimmedName,
+          first_name: firstName,
+          last_name: lastName,
+          phone: phone.trim(),
+          city: city.trim(),
+          bio: bio?.trim() || '',
+        },
+      });
+
+      if (error) throw error;
+
+      // Keep the shared profile row in sync where the owner-update policy
+      // permits it. The auth metadata above is the authoritative fallback.
+      void supabase
+        .from('profiles')
+        .update({ first_name: firstName, last_name: lastName })
+        .eq('id', currentUser.id)
+        .then(({ error: profileError }) => {
+          if (profileError) {
+            console.warn('Profile row name sync was rejected:', profileError.message);
+          }
+        });
+
+      setCurrentUser({
+        ...currentUser,
+        name: trimmedName,
+        phone: phone.trim(),
+        city: city.trim(),
+        bio: bio?.trim() || '',
+      });
+      showToast('Profile information updated in your account.', 'success');
+    } catch (error) {
+      console.error('Unable to save profile details:', error);
+      setProfileSaveError('We could not save your profile. Check your connection and try again.');
+    } finally {
+      setIsSavingProfile(false);
+    }
   };
 
   return (
@@ -91,20 +135,26 @@ export const ProfileView: React.FC = () => {
         <div className="flex-1 text-center sm:text-left space-y-1.5 min-w-0">
           <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
             <h1 className="text-xl sm:text-2xl font-black text-[#1B4332] truncate">{currentUser.name}</h1>
-            <VerificationBadge
-              type={currentUser.role === 'farmer' ? 'verified_farmer' : 'verified_investor'}
-              size="sm"
-            />
+            {currentUser.verificationStatus === 'verified' || currentUser.verified ? (
+              <VerificationBadge
+                type={currentUser.role === 'farmer' ? 'verified_farmer' : 'verified_investor'}
+                size="sm"
+              />
+            ) : (
+              <span className="inline-flex items-center rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-[11px] font-bold text-amber-800">
+                Verification pending
+              </span>
+            )}
           </div>
           <p className="text-xs sm:text-sm text-stone-600 font-medium line-clamp-2">{currentUser.bio}</p>
           <div className="flex flex-wrap items-center justify-center sm:justify-start gap-3.5 text-xs text-stone-500 font-medium pt-1">
             <span className="flex items-center gap-1">
               <MapPin size={13} className="text-[#81B29A]" />
-              <span>{currentUser.city}, Zimbabwe</span>
+              <span>{locationLabel}</span>
             </span>
             <span className="flex items-center gap-1">
               <Phone size={13} className="text-stone-400" />
-              <span>{currentUser.phone}</span>
+              <span>{currentUser.phone || 'Phone not set'}</span>
             </span>
             <span className="flex items-center gap-1">
               <Mail size={13} className="text-stone-400" />
@@ -225,34 +275,31 @@ export const ProfileView: React.FC = () => {
         </button>
       </div>
 
-      {/* 3. Role Switcher Selector */}
+      {/* 3. Authorized workspace summary */}
       <div className="p-5 sm:p-6 rounded-3xl bg-[#1B4332] text-white shadow-md space-y-3">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <Sparkles size={16} className="text-[#D4A373]" />
-            <h3 className="text-sm font-bold text-[#E9EDC9]">Select Perspective</h3>
+            <h3 className="text-sm font-bold text-[#E9EDC9]">Authorized Workspace</h3>
           </div>
           <span className="text-[11px] text-stone-300 font-semibold">
             Active: <strong className="text-white capitalize">{currentRole}</strong>
           </span>
         </div>
         <p className="text-xs text-[#F1F3EC]/80">
-          Switch roles anytime to experience Farnivo as a farmer, investor, produce buyer, or administrator.
+          A signed-in session stays in the role assigned to its account. Sign in with a different account to use another workspace.
         </p>
 
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-1">
           {[
-            { role: 'farmer', label: '🌾 Farmer', desc: 'Tendai Moyo' },
-            { role: 'investor', label: '💼 Investor', desc: 'Simba Makoni' },
-            { role: 'buyer', label: '🛒 Buyer', desc: 'Commodity Buyer' },
-            { role: 'admin', label: '🛡️ Admin', desc: 'Operations' },
+            { role: 'farmer', label: '🌾 Farmer', desc: 'Producer workspace' },
+            { role: 'investor', label: '💼 Investor', desc: 'Investment workspace' },
+            { role: 'buyer', label: '🛒 Buyer', desc: 'Sourcing workspace' },
+            { role: 'admin', label: '🛡️ Admin', desc: 'Administration' },
           ].map((item) => (
             <button
               key={item.role}
-              onClick={() => {
-                switchUserRole(item.role as UserRole);
-                showToast(`Switched to ${item.role} mode`, 'info');
-              }}
+              onClick={() => switchUserRole(item.role as UserRole)}
               className={`p-3 rounded-2xl border text-left transition-all ${
                 currentRole === item.role
                   ? 'border-[#E9EDC9] bg-white/20 ring-2 ring-[#E9EDC9] text-white'
@@ -313,72 +360,21 @@ export const ProfileView: React.FC = () => {
       )}
 
       {activeSubSection === 'verification' && (
-        <form onSubmit={handleUploadDoc} className="p-6 rounded-3xl bg-white border border-stone-200 shadow-sm space-y-4 animate-in fade-in duration-150">
-          <div className="flex items-center justify-between border-b border-stone-100 pb-3">
+        currentRole === 'farmer' ? (
+          <FarmerDocumentsPanel />
+        ) : (
+          <div className="p-6 rounded-3xl bg-white border border-stone-200 shadow-sm space-y-3 animate-in fade-in duration-150">
             <h3 className="font-bold text-stone-900 text-sm flex items-center gap-2">
               <FileText size={16} className="text-purple-600" />
-              Land Tenure & KYC Verification
+              KYC & Verification
             </h3>
-            <span className="px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-800 text-[10px] font-bold">
-              VERIFIED
-            </span>
+            <p className="text-xs text-stone-600 leading-relaxed">
+              Verification documents are only uploaded from a farmer account. For investor or buyer verification,
+              contact Mundivo support. No document is marked verified until an authorised reviewer records that
+              decision in the database.
+            </p>
           </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div className="space-y-1">
-              <label className="block text-xs font-bold text-stone-700">Document Type</label>
-              <select
-                value={docType}
-                onChange={(e) => setDocType(e.target.value)}
-                className="w-full p-2.5 rounded-xl border border-stone-200 bg-stone-50 text-xs text-stone-800 focus:outline-none focus:ring-2 focus:ring-[#1B4332]"
-              >
-                <option value="99-Year Lease">99-Year Lease Agreement</option>
-                <option value="Title Deed">Title Deed (Freehold)</option>
-                <option value="A2 Offer Letter">A2 Offer Letter / Ministry Permit</option>
-                <option value="Agritex Soil Audit">Agritex Soil & Water Test</option>
-                <option value="National ID / Passport">National ID / Passport</option>
-              </select>
-            </div>
-
-            <div className="space-y-1">
-              <label className="block text-xs font-bold text-stone-700">Document / Permit Number</label>
-              <input
-                type="text"
-                required
-                value={docNumber}
-                onChange={(e) => setDocNumber(e.target.value)}
-                placeholder="e.g. ZIM-AGR-2024-912"
-                className="w-full p-2.5 rounded-xl border border-stone-200 bg-stone-50 text-xs text-stone-800 focus:outline-none focus:ring-2 focus:ring-[#1B4332]"
-              />
-            </div>
-          </div>
-
-          <div className="p-4 rounded-2xl border-2 border-dashed border-stone-200 bg-stone-50 text-center space-y-1">
-            <Upload size={18} className="mx-auto text-stone-400" />
-            <span className="text-xs font-semibold text-stone-700 block">
-              {fileName || 'Click to select scan copy (PDF/JPG)'}
-            </span>
-            <input
-              type="file"
-              onChange={(e) => setFileName(e.target.files?.[0]?.name || '')}
-              className="hidden"
-              id="kyc-doc-file"
-            />
-            <label htmlFor="kyc-doc-file" className="text-[11px] text-[#1B4332] font-bold cursor-pointer">
-              Choose File
-            </label>
-          </div>
-
-          <div className="flex justify-end pt-1">
-            <button
-              type="submit"
-              disabled={!docNumber}
-              className="px-5 py-2 rounded-xl bg-[#1B4332] text-white font-bold text-xs hover:bg-[#153427] disabled:opacity-50 transition-colors"
-            >
-              Submit for Verification
-            </button>
-          </div>
-        </form>
+        )
       )}
 
       {activeSubSection === 'edit_profile' && (
@@ -426,19 +422,27 @@ export const ProfileView: React.FC = () => {
             </div>
           </div>
 
+          {profileSaveError && (
+            <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700">
+              {profileSaveError}
+            </p>
+          )}
+
           <div className="flex justify-end gap-2 pt-1">
             <button
               type="button"
               onClick={() => setActiveSubSection('overview')}
-              className="px-4 py-2 rounded-xl text-xs font-bold text-stone-600 hover:bg-stone-100 transition-colors"
+              disabled={isSavingProfile}
+              className="px-4 py-2 rounded-xl text-xs font-bold text-stone-600 hover:bg-stone-100 transition-colors disabled:cursor-not-allowed disabled:opacity-50"
             >
               Cancel
             </button>
             <button
               type="submit"
-              className="px-5 py-2 rounded-xl bg-[#1B4332] text-white font-bold text-xs hover:bg-[#153427] transition-colors"
+              disabled={isSavingProfile}
+              className="px-5 py-2 rounded-xl bg-[#1B4332] text-white font-bold text-xs hover:bg-[#153427] transition-colors disabled:cursor-not-allowed disabled:opacity-60"
             >
-              Save Changes
+              {isSavingProfile ? 'Saving…' : 'Save Changes'}
             </button>
           </div>
         </form>

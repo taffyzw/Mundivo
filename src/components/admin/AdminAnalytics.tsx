@@ -43,9 +43,9 @@ export const AdminAnalytics: React.FC = () => {
 
   // User distribution data
   const userRolesData = [
-    { name: 'Farmers', count: allUsers.filter(u => u.role === 'farmer').length || 18, color: '#10b981' },
-    { name: 'Investors', count: allUsers.filter(u => u.role === 'investor').length || 14, color: '#3b82f6' },
-    { name: 'Buyers', count: allUsers.filter(u => u.role === 'buyer').length || 22, color: '#a855f7' },
+    { name: 'Farmers', count: allUsers.filter(u => u.role === 'farmer').length, color: '#10b981' },
+    { name: 'Investors', count: allUsers.filter(u => u.role === 'investor').length, color: '#3b82f6' },
+    { name: 'Buyers', count: allUsers.filter(u => u.role === 'buyer').length, color: '#a855f7' },
   ];
 
   // Province investment allocation
@@ -69,6 +69,9 @@ export const AdminAnalytics: React.FC = () => {
   const totalCapitalTarget = opportunities.reduce((acc, o) => acc + o.fundingRequired, 0);
   const totalCapitalRaised = opportunities.reduce((acc, o) => acc + o.amountRaised, 0);
   const totalPledged = pledges.reduce((acc, p) => acc + p.amount, 0);
+  const fundedPercent = totalCapitalTarget > 0
+    ? Math.round((totalCapitalRaised / totalCapitalTarget) * 100)
+    : 0;
 
   return (
     <div className="space-y-6">
@@ -80,7 +83,7 @@ export const AdminAnalytics: React.FC = () => {
             Platform Financial & Growth Analytics
           </h2>
           <p className="text-xs text-slate-500 mt-1">
-            Aggregated capital throughput, provincial allocation, investor conversion velocity, and produce volume.
+            Headline totals use current platform records. Trend, provincial and crop charts use illustrative demo series until a reporting backend is connected.
           </p>
         </div>
 
@@ -108,7 +111,7 @@ export const AdminAnalytics: React.FC = () => {
           <div className="mt-2 flex items-baseline gap-2">
             <span className="text-2xl font-black text-emerald-700">${totalCapitalRaised.toLocaleString()}</span>
             <span className="text-xs text-emerald-600 font-semibold flex items-center">
-              <ArrowUpRight className="w-3.5 h-3.5" /> +24% QoQ
+              <ArrowUpRight className="w-3.5 h-3.5" /> {fundedPercent}% funded
             </span>
           </div>
           <span className="text-xs text-slate-500 mt-1 block">Out of ${totalCapitalTarget.toLocaleString()} total target</span>

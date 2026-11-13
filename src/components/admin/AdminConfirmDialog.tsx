@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
-import { AlertTriangle, X, CheckCircle2, ShieldAlert } from 'lucide-react';
+import { AlertTriangle, X, CheckCircle2, ShieldAlert, Loader2 } from 'lucide-react';
 
 interface AdminConfirmDialogProps {
   isOpen: boolean;
   onClose: () => void;
-  onConfirm: (reason?: string) => void;
+  /** Return false to keep the dialog open (for example after a failed save). */
+  onConfirm: (reason?: string) => boolean | void | Promise<boolean | void>;
   title: string;
   message: string;
   confirmLabel?: string;
@@ -12,6 +13,8 @@ interface AdminConfirmDialogProps {
   variant?: 'danger' | 'warning' | 'info' | 'success';
   requireReason?: boolean;
   reasonPlaceholder?: string;
+  isSubmitting?: boolean;
+  errorMessage?: string;
 }
 
 export const AdminConfirmDialog: React.FC<AdminConfirmDialogProps> = ({
@@ -25,20 +28,30 @@ export const AdminConfirmDialog: React.FC<AdminConfirmDialogProps> = ({
   variant = 'warning',
   requireReason = false,
   reasonPlaceholder = 'Please state the administrative reason for this action (logged in audit trail)...',
+  isSubmitting = false,
+  errorMessage = '',
 }) => {
   const [reason, setReason] = useState('');
   const [error, setError] = useState('');
 
   if (!isOpen) return null;
 
-  const handleConfirm = () => {
+  const handleConfirm = async () => {
+    if (isSubmitting) return;
     if (requireReason && !reason.trim()) {
       setError('Reason is mandatory for this administrative action.');
       return;
     }
     setError('');
-    onConfirm(reason.trim());
-    setReason('');
+    try {
+      const result = await onConfirm(reason.trim());
+      if (result === false) return;
+      setReason('');
+    } catch (confirmError) {
+      setError(confirmError instanceof Error
+        ? confirmError.message
+        : 'This action could not be completed. Please try again.');
+    }
   };
 
   const getVariantStyles = () => {
@@ -117,6 +130,16 @@ export const AdminConfirmDialog: React.FC<AdminConfirmDialogProps> = ({
               {error && <p className="text-xs text-rose-600 font-medium mt-1">{error}</p>}
             </div>
           )}
+          {!requireReason && error && (
+            <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-800">
+              {error}
+            </p>
+          )}
+          {errorMessage && (
+            <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-800">
+              {errorMessage}
+            </p>
+          )}
           <div className="text-xs text-slate-500 bg-slate-50 p-3 rounded-xl border border-slate-100 flex items-center gap-2">
             <span className="font-semibold text-slate-700">Audit Notice:</span>
             All administrative actions are permanently logged with your ID and timestamp.
@@ -128,16 +151,19 @@ export const AdminConfirmDialog: React.FC<AdminConfirmDialogProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-200/70 rounded-xl transition-colors"
+            disabled={isSubmitting}
+            className="px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-200/70 rounded-xl transition-colors disabled:cursor-wait disabled:opacity-60"
           >
             {cancelLabel}
           </button>
           <button
             type="button"
-            onClick={handleConfirm}
-            className={`px-5 py-2 text-sm font-semibold rounded-xl shadow-sm transition-all ${styles.btn}`}
+            onClick={() => void handleConfirm()}
+            disabled={isSubmitting}
+            className={`px-5 py-2 text-sm font-semibold rounded-xl shadow-sm transition-all inline-flex items-center gap-2 disabled:cursor-wait disabled:opacity-60 ${styles.btn}`}
           >
-            {confirmLabel}
+            {isSubmitting && <Loader2 className="h-4 w-4 animate-spin" />}
+            {isSubmitting ? 'Saving…' : confirmLabel}
           </button>
         </div>
       </div>

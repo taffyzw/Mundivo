@@ -35,21 +35,23 @@ export const AdminInvestorManagement: React.FC = () => {
   const investorsList = allUsers
     .filter(u => u.role === 'investor')
     .map(user => {
+      // Fall back to neutral account information rather than inventing an
+      // investment company, mandate, ticket size or portfolio total.
       const profile = DEMO_INVESTOR_PROFILES[user.id] || {
         userId: user.id,
-        companyOrName: `${user.name} Capital`,
+        companyOrName: user.name,
         investorType: 'Individual Angel' as const,
-        location: `${user.city}, ${user.country}`,
-        experienceYears: 6,
-        investmentRangeMin: 2000,
-        investmentRangeMax: 25000,
-        preferredSectors: ['Commercial Grains & Oilseeds', 'Horticulture'],
-        preferredProvinces: ['Mashonaland Central', 'Midlands'],
+        location: [user.city, user.country].filter(Boolean).join(', ') || 'Not recorded',
+        experienceYears: 0,
+        investmentRangeMin: 0,
+        investmentRangeMax: 0,
+        preferredSectors: [],
+        preferredProvinces: [],
         riskTolerance: 'Medium' as const,
-        preferredDurationMonths: 9,
-        expectedReturnMin: 14,
-        totalInvested: 18500,
-        activeInvestmentsCount: 3,
+        preferredDurationMonths: 0,
+        expectedReturnMin: 0,
+        totalInvested: 0,
+        activeInvestmentsCount: 0,
       };
       return { user, profile };
     });
@@ -292,16 +294,16 @@ export const AdminInvestorManagement: React.FC = () => {
                 <h4 className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Proof of Funds & Incorporation</h4>
                 <div className="p-4 bg-slate-50 rounded-xl border border-slate-100 space-y-2">
                   <div className="flex items-center justify-between text-xs">
-                    <span className="font-semibold text-slate-700">✓ CR14 Certificate of Incorporation</span>
-                    <span className="text-emerald-700 font-bold">Passed</span>
+                    <span className="font-semibold text-slate-700">CR14 Certificate of Incorporation</span>
+                    <span className="text-slate-500 font-bold">Not provided</span>
                   </div>
                   <div className="flex items-center justify-between text-xs">
-                    <span className="font-semibold text-slate-700">✓ Source of Funds Declaration</span>
-                    <span className="text-emerald-700 font-bold">Passed</span>
+                    <span className="font-semibold text-slate-700">Source of Funds Declaration</span>
+                    <span className="text-slate-500 font-bold">Not provided</span>
                   </div>
                   <div className="flex items-center justify-between text-xs">
-                    <span className="font-semibold text-slate-700">✓ Anti-Money Laundering (AML) Screening</span>
-                    <span className="text-emerald-700 font-bold">Cleared</span>
+                    <span className="font-semibold text-slate-700">Anti-Money Laundering (AML) Screening</span>
+                    <span className="text-slate-500 font-bold">Not run</span>
                   </div>
                 </div>
               </div>

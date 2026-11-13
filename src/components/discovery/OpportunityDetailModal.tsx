@@ -18,6 +18,7 @@ import {
   Award,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
+import { copyTextToClipboard } from '../../lib/clipboard';
 import { VerificationBadge } from '../common/VerificationBadge';
 import { InvestmentDisclaimer } from '../common/InvestmentDisclaimer';
 import { InvestPledgeModal } from './InvestPledgeModal';
@@ -43,7 +44,9 @@ export const OpportunityDetailModal: React.FC = () => {
   if (!selectedOpportunity) return null;
 
   const opp = selectedOpportunity;
-  const fundedPercent = Math.min(100, Math.round((opp.amountRaised / opp.fundingRequired) * 100));
+  const fundedPercent = opp.fundingRequired > 0
+    ? Math.min(100, Math.round((opp.amountRaised / opp.fundingRequired) * 100))
+    : 0;
 
   const handleMessageFarmer = () => {
     if (!isAuthenticated) {
@@ -68,13 +71,17 @@ export const OpportunityDetailModal: React.FC = () => {
   const handleShare = () => {
     if (navigator.share) {
       navigator.share({
-        title: `Farnivo: ${opp.farmName}`,
-        text: `Check out ${opp.farmName}'s ${opp.category} investment opportunity on Farnivo.`,
+        title: `Mundivo: ${opp.farmName}`,
+        text: `Check out ${opp.farmName}'s ${opp.category} investment opportunity on Mundivo.`,
         url: window.location.href,
       }).catch(() => {});
     } else {
-      navigator.clipboard.writeText(window.location.href);
-      showToast('Opportunity link copied to clipboard!', 'success');
+      void copyTextToClipboard(window.location.href).then((copied) => {
+        showToast(
+          copied ? 'Opportunity link copied to clipboard!' : 'Copy the opportunity link from your browser address bar.',
+          copied ? 'success' : 'info',
+        );
+      });
     }
   };
 
@@ -122,7 +129,7 @@ export const OpportunityDetailModal: React.FC = () => {
             {/* Image Gallery */}
             <div className="relative h-64 sm:h-80 w-full bg-stone-900">
               <img
-                src={opp.images[activeImageIndex] || opp.images[0]}
+                src={opp.images?.[activeImageIndex] || opp.images?.[0] || '/images/zimbabwe/farm-landscape.svg'}
                 alt={opp.farmName}
                 className="w-full h-full object-cover"
               />
@@ -132,8 +139,17 @@ export const OpportunityDetailModal: React.FC = () => {
               <div className="absolute bottom-4 left-4 right-4 flex flex-wrap items-end justify-between gap-2">
                 <div className="space-y-1">
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <VerificationBadge type="verified_farm" size="sm" />
-                    <VerificationBadge type="verified_farmer" size="sm" />
+                    {opp.verificationStatus === 'verified' && (
+                      <>
+                        <VerificationBadge type="verified_farm" size="sm" />
+                        <VerificationBadge type="verified_farmer" size="sm" />
+                      </>
+                    )}
+                    {opp.verificationStatus !== 'verified' && (
+                      <span className="px-2.5 py-0.5 rounded-full border border-amber-200 bg-amber-50 text-[10px] font-black text-amber-800">
+                        Farm verification pending
+                      </span>
+                    )}
                     <span className="px-2.5 py-0.5 rounded-full bg-white/95 text-[#1B4332] text-xs font-black backdrop-blur-xs">
                       {opp.landTenure}
                     </span>
@@ -269,7 +285,9 @@ export const OpportunityDetailModal: React.FC = () => {
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-1.5">
                         <h4 className="font-black text-[#1B4332] text-sm sm:text-base">{opp.farmerName}</h4>
-                        <VerificationBadge type="verified_farmer" size="sm" showLabel={false} />
+                        {opp.verificationStatus === 'verified' && (
+                          <VerificationBadge type="verified_farmer" size="sm" showLabel={false} />
+                        )}
                       </div>
                       <p className="text-xs text-stone-600 font-medium">Lead Producer • {opp.farmName}</p>
                       <div className="flex items-center gap-2 text-xs font-bold text-[#1B4332] mt-1">

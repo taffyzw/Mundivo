@@ -48,6 +48,8 @@ export const AdminOverview: React.FC<AdminOverviewProps> = ({ onNavigateSection 
   const totalRaised = opportunities.reduce((acc, curr) => acc + curr.amountRaised, 0);
   const totalFundingTarget = opportunities.reduce((acc, curr) => acc + curr.fundingRequired, 0);
   const totalPledged = pledges.reduce((acc, curr) => acc + curr.amount, 0);
+  const activeUsers = allUsers.filter(user => (user.accountStatus || user.status || 'active') === 'active');
+  const activeUserPercent = allUsers.length > 0 ? Math.round((activeUsers.length / allUsers.length) * 100) : 0;
 
   const attentionItemsCount = pendingVerifications.length + pendingOpportunities.length + pendingProducts.length + openReports.length;
 
@@ -63,10 +65,10 @@ export const AdminOverview: React.FC<AdminOverviewProps> = ({ onNavigateSection 
               Administrative Operations Cockpit
             </div>
             <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-white">
-              Farnivo Zimbabwe System Overview
+              Mundivo Zimbabwe System Overview
             </h1>
             <p className="text-sm text-slate-300 mt-1 max-w-2xl">
-              Real-time monitoring of agricultural financing, Agritex & land tenure verifications, marketplace trade, and AI agronomy query volume.
+              Current monitoring of agricultural financing, Agritex and land-tenure verifications, marketplace trade, and AI agronomy activity recorded in this session.
             </p>
           </div>
 
@@ -95,7 +97,7 @@ export const AdminOverview: React.FC<AdminOverviewProps> = ({ onNavigateSection 
           </div>
           <div className="mt-3 flex items-baseline gap-2">
             <span className="text-2xl font-black text-slate-900">{allUsers.length}</span>
-            <span className="text-xs text-emerald-600 font-medium">100% active</span>
+            <span className="text-xs text-emerald-600 font-medium">{activeUserPercent}% active</span>
           </div>
           <div className="mt-2 text-xs text-slate-500 flex gap-2">
             <span>🌾 {farmers.length} Farmers</span>
@@ -408,7 +410,7 @@ export const AdminOverview: React.FC<AdminOverviewProps> = ({ onNavigateSection 
           <div className="mt-4 pt-4 border-t border-slate-100 text-center">
             <span className="text-[11px] text-slate-400 flex items-center justify-center gap-1">
               <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-              All actions cryptographically immutable
+              Recorded in this admin session's audit log
             </span>
           </div>
         </div>

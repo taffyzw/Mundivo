@@ -23,7 +23,7 @@ export const LandingPage: React.FC = () => {
 
   return (
     <div id="landing-page" className="w-full max-w-4xl mx-auto px-4 sm:px-6 py-6 sm:py-10 space-y-8">
-      {/* 1. Header: Farnivo Logo & Simple Welcome Message */}
+      {/* 1. Header: Mundivo Logo & Simple Welcome Message */}
       <section className="text-center space-y-4 pt-2 sm:pt-6">
         <div className="inline-flex items-center justify-center gap-2.5 px-4 py-1.5 rounded-full bg-[#E9EDC9]/80 text-[#1B4332] text-xs font-bold border border-[#81B29A]/30">
           <Sparkles size={14} className="text-[#E07A5F]" />
@@ -32,23 +32,23 @@ export const LandingPage: React.FC = () => {
 
         <div className="space-y-2">
           <h1 className="text-3xl sm:text-4xl lg:text-5xl font-black text-[#1B4332] tracking-tight">
-            Farnivo
+            Mundivo
           </h1>
           <p className="text-base sm:text-lg text-stone-700 font-medium max-w-xl mx-auto leading-relaxed">
             {!isAuthenticated && <>Zimbabwe’s trusted digital meeting place for farmers building resilient businesses and investors backing transparent agricultural growth.</>}
             {isAuthenticated && isFarmer && (
               <>
-                Welcome, <span className="font-bold text-[#1B4332]">{currentUser.name}</span>. Connect with verified investors, get real-time crop advice, and list your harvest.
+                Welcome, <span className="font-bold text-[#1B4332]">{currentUser.name}</span>. Connect with investors, get real-time crop advice, and list your harvest.
               </>
             )}
             {isAuthenticated && isInvestor && (
               <>
-                Welcome, <span className="font-bold text-[#1B4332]">{currentUser.name}</span>. Discover verified Zimbabwean farms, evaluate opportunities with AI, and trade produce.
+                Welcome, <span className="font-bold text-[#1B4332]">{currentUser.name}</span>. Discover Zimbabwean farms, evaluate opportunities with AI, and trade produce.
               </>
             )}
             {isAuthenticated && isBuyer && (
               <>
-                Welcome, <span className="font-bold text-[#1B4332]">{currentUser.name}</span>. Source bulk grain, horticulture, and livestock directly from verified producers.
+                Welcome, <span className="font-bold text-[#1B4332]">{currentUser.name}</span>. Source bulk grain, horticulture, and livestock directly from producers.
               </>
             )}
             {isAuthenticated && isAdmin && (
@@ -63,8 +63,8 @@ export const LandingPage: React.FC = () => {
 
         <div className="overflow-hidden rounded-[28px] border border-[#D7D7CD] bg-white shadow-sm">
           <img
-            src="/images/zimbabwe/farm-landscape.svg"
-            alt="Zimbabwean maize field and farming community"
+            src="/images/demo/farms/zimbabwe-maize-irrigation-hero.webp"
+            alt="Zimbabwean farmers walking beside an irrigated maize field"
             className="h-56 w-full object-cover sm:h-72"
           />
         </div>
@@ -121,9 +121,9 @@ export const LandingPage: React.FC = () => {
               </h2>
               <p className="text-xs sm:text-sm text-stone-600 leading-relaxed font-normal">
                 {isFarmer
-                  ? 'Swipe through verified investors seeking agricultural opportunities and matching your crop cycles.'
+                  ? 'Swipe through investors seeking agricultural opportunities and matching your crop cycles.'
                   : isInvestor
-                  ? 'Swipe through verified Zimbabwean commercial farms with audited land tenure and yield projections.'
+                  ? 'Swipe through Zimbabwean commercial farms with land-tenure information and farmer-projected yields.'
                   : 'Explore vetted commercial farms and producers across Zimbabwe for supply partnerships.'}
               </p>
             </div>
@@ -184,7 +184,7 @@ export const LandingPage: React.FC = () => {
               <p className="text-xs sm:text-sm text-stone-600 leading-relaxed font-normal">
                 {isFarmer
                   ? 'List your maize, wheat, blueberries, or livestock directly to buyers without middlemen.'
-                  : 'Browse and buy fresh agricultural commodities, grains, and produce directly from verified farms.'}
+                  : 'Browse and buy fresh agricultural commodities, grains, and produce directly from farms.'}
               </p>
             </div>
           </div>

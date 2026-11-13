@@ -32,14 +32,18 @@ export const AdminInvestmentModeration: React.FC = () => {
     opportunity: InvestmentOpportunity;
   } | null>(null);
 
+  const categoryOptions = Array.from(
+    new Set<string>(opportunities.map(opportunity => String(opportunity.category || '')).filter(Boolean)),
+  ).sort((a, b) => a.localeCompare(b));
+
   const filteredOpportunities = opportunities.filter(opp => {
     const matchesSearch =
       opp.farmName.toLowerCase().includes(searchQuery.toLowerCase()) ||
       opp.farmerName.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      opp.sector.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      opp.category.toLowerCase().includes(searchQuery.toLowerCase()) ||
       opp.location.toLowerCase().includes(searchQuery.toLowerCase());
 
-    const matchesSector = sectorFilter === 'all' || opp.sector === sectorFilter;
+    const matchesSector = sectorFilter === 'all' || opp.category === sectorFilter;
     const currentModStatus = (opp as any).moderationStatus || (opp.status === 'pending_approval' ? 'pending_approval' : opp.status === 'active' ? 'active' : 'pending_approval');
     const matchesStatus = statusFilter === 'all' || currentModStatus === statusFilter || opp.status === statusFilter;
 
@@ -100,12 +104,10 @@ export const AdminInvestmentModeration: React.FC = () => {
             onChange={e => setSectorFilter(e.target.value)}
             className="w-full py-2 px-3 text-sm rounded-xl border border-slate-200 bg-slate-50 focus:ring-2 focus:ring-emerald-500 focus:outline-none"
           >
-            <option value="all">All Agricultural Sectors</option>
-            <option value="Grains">Grains (Maize, Wheat, Soya)</option>
-            <option value="Horticulture">Horticulture (Berries, Citrus, Veg)</option>
-            <option value="Poultry">Poultry & Layer Operations</option>
-            <option value="Livestock">Livestock & Feedlots</option>
-            <option value="Dairy">Dairy & Pastures</option>
+            <option value="all">All Agricultural Categories</option>
+            {categoryOptions.map(category => (
+              <option key={category} value={category}>{category}</option>
+            ))}
           </select>
         </div>
 
@@ -147,7 +149,9 @@ export const AdminInvestmentModeration: React.FC = () => {
                 </tr>
               ) : (
                 filteredOpportunities.map(opp => {
-                  const percentFunded = Math.round((opp.amountRaised / opp.fundingRequired) * 100);
+                  const percentFunded = opp.fundingRequired > 0
+                    ? Math.round((opp.amountRaised / opp.fundingRequired) * 100)
+                    : 0;
                   const modStatus = (opp as any).moderationStatus || (opp.status === 'pending_approval' ? 'pending_approval' : opp.status === 'active' ? 'active' : 'pending_approval');
 
                   return (
@@ -155,7 +159,7 @@ export const AdminInvestmentModeration: React.FC = () => {
                       <td className="px-6 py-4">
                         <div className="flex items-center gap-3">
                           <img
-                            src={opp.imageUrl}
+                            src={opp.images?.[0] || '/images/zimbabwe/farm-landscape.svg'}
                             alt={opp.farmName}
                             className="w-12 h-12 rounded-xl object-cover border border-slate-200 shrink-0"
                           />
@@ -167,7 +171,7 @@ export const AdminInvestmentModeration: React.FC = () => {
                       </td>
 
                       <td className="px-6 py-4">
-                        <span className="text-xs font-semibold text-slate-800 block">{opp.sector}</span>
+                        <span className="text-xs font-semibold text-slate-800 block">{opp.category}</span>
                         <span className="text-[11px] text-slate-500 flex items-center gap-1">
                           <MapPin className="w-3 h-3 text-slate-400" />
                           {opp.location}
@@ -189,7 +193,7 @@ export const AdminInvestmentModeration: React.FC = () => {
                       <td className="px-6 py-4">
                         <span className="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200">
                           <Percent className="w-3 h-3" />
-                          {opp.projectedReturn}% ({opp.durationMonths}m)
+                          {opp.projectedReturnPercent}% ({opp.expectedDurationMonths}m)
                         </span>
                       </td>
 
@@ -252,7 +256,7 @@ export const AdminInvestmentModeration: React.FC = () => {
             <div className="p-6 bg-slate-900 text-white flex items-center justify-between">
               <div>
                 <h3 className="text-lg font-bold">{selectedOpp.farmName}</h3>
-                <p className="text-xs text-slate-400">Producer: {selectedOpp.farmerName} • Sector: {selectedOpp.sector}</p>
+                <p className="text-xs text-slate-400">Producer: {selectedOpp.farmerName} • Sector: {selectedOpp.category}</p>
               </div>
               <button
                 onClick={() => setSelectedOpp(null)}
@@ -264,7 +268,7 @@ export const AdminInvestmentModeration: React.FC = () => {
 
             <div className="p-6 space-y-5 overflow-y-auto flex-1 text-sm text-slate-700">
               <img
-                src={selectedOpp.imageUrl}
+                src={selectedOpp.images?.[0] || '/images/zimbabwe/farm-landscape.svg'}
                 alt={selectedOpp.farmName}
                 className="w-full h-44 rounded-2xl object-cover border border-slate-200 shadow-sm"
               />
@@ -276,7 +280,7 @@ export const AdminInvestmentModeration: React.FC = () => {
                 </div>
                 <div className="p-3 bg-slate-50 rounded-xl border border-slate-100">
                   <span className="text-slate-400 font-semibold block">Projected Return</span>
-                  <span className="font-bold text-emerald-700 text-sm">{selectedOpp.projectedReturn}%</span>
+                  <span className="font-bold text-emerald-700 text-sm">{selectedOpp.projectedReturnPercent}%</span>
                 </div>
                 <div className="p-3 bg-slate-50 rounded-xl border border-slate-100">
                   <span className="text-slate-400 font-semibold block">Tenure / Risk</span>

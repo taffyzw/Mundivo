@@ -134,7 +134,7 @@ export const SwipeDiscovery: React.FC = () => {
             <p className="text-xs text-stone-500 font-medium mt-0.5">
               {isFarmer
                 ? 'Swipe right to connect with agricultural investors'
-                : 'Swipe right to invest in verified farm opportunities'}
+                : 'Swipe right to explore farm opportunities'}
             </p>
           </div>
 
@@ -168,7 +168,7 @@ export const SwipeDiscovery: React.FC = () => {
             {!isFarmer && nextOpp && (
               <div className="absolute inset-0 w-full h-full transform scale-95 translate-y-3 opacity-50 pointer-events-none rounded-3xl overflow-hidden bg-white shadow-md border border-stone-200">
                 <img
-                  src={nextOpp.images[0]}
+                  src={nextOpp.images?.[0] || '/images/zimbabwe/farm-landscape.svg'}
                   alt={nextOpp.farmName}
                   className="w-full h-full object-cover"
                 />
@@ -353,7 +353,7 @@ const OpportunitySwipeCard: React.FC<OpportunitySwipeCardProps> = ({
       {/* Main Farm Photo with Hero Overlay */}
       <div className="relative h-64 sm:h-72 w-full shrink-0 bg-stone-900">
         <img
-          src={opportunity.images[0]}
+          src={opportunity.images?.[0] || '/images/zimbabwe/farm-landscape.svg'}
           alt={opportunity.farmName}
           className="w-full h-full object-cover pointer-events-none"
         />

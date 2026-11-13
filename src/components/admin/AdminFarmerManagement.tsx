@@ -37,25 +37,25 @@ export const AdminFarmerManagement: React.FC = () => {
   const farmersList = allUsers
     .filter(u => u.role === 'farmer')
     .map(user => {
+      // Never substitute invented farm names, documents, verification state or
+      // financial totals for a real account. Fields that have not been loaded
+      // from the database are shown as unrecorded.
       const profile = DEMO_FARMER_PROFILES[user.id] || {
         userId: user.id,
-        farmName: `${user.name} Commercial Farm`,
-        location: `${user.city}, Zimbabwe`,
-        province: 'Mashonaland West',
-        farmSizeHa: 45,
-        experienceYears: 8,
-        farmingType: 'Commercial' as const,
-        crops: ['Maize', 'Soybeans'],
-        livestock: ['Cattle'],
-        description: user.bio || 'Commercial mixed agricultural operation.',
-        uniqueFeatures: ['Solar borehole', 'Center pivot irrigation'],
+        farmName: 'No farm record loaded',
+        location: user.city || 'Not recorded',
+        province: 'Not recorded',
+        farmSizeHa: 0,
+        experienceYears: 0,
+        farmingType: 'Unspecified' as const,
+        crops: [],
+        livestock: [],
+        description: user.bio || 'No verified farm profile is loaded for this account.',
+        uniqueFeatures: [],
         images: [user.avatar],
-        documents: [
-          { name: '99-Year Leasehold Agreement', type: 'Land Tenure', status: 'verified' as const },
-          { name: 'Agritex Inspection Certificate', type: 'Agronomy Audit', status: 'verified' as const },
-        ],
-        totalRaised: 15000,
-        activeOpportunitiesCount: 1,
+        documents: [],
+        totalRaised: 0,
+        activeOpportunitiesCount: 0,
       };
       return { user, profile };
     });
@@ -107,7 +107,7 @@ export const AdminFarmerManagement: React.FC = () => {
             🌾 {farmersList.length} Active Producers
           </span>
           <span className="text-xs font-semibold px-3 py-1.5 rounded-xl bg-blue-50 text-blue-700">
-            📜 100% Land Audited
+            📜 Tenure Review Tracker
           </span>
         </div>
       </div>

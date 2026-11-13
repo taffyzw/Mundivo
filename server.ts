@@ -91,7 +91,7 @@ function publicUser(account: Account) {
     country: "Zimbabwe",
     city: "Zimbabwe",
     avatar: `https://ui-avatars.com/api/?name=${encodeURIComponent(account.name)}&background=1B4332&color=fff&bold=true`,
-    bio: account.role === "farmer" ? "Zimbabwean farmer on Farnivo." : "Investor supporting Zimbabwean agriculture.",
+    bio: account.role === "farmer" ? "Zimbabwean farmer on Mundivo." : "Investor supporting Zimbabwean agriculture.",
     verified: false,
     verificationStatus: "pending",
     status: "active",
@@ -235,7 +235,7 @@ if (initialAdminEmail && initialAdminPassword) {
   if (!existingAdmin) {
     const initialAdmin: Account = {
       id: crypto.randomUUID(),
-      name: process.env.ADMIN_NAME?.trim() || "Farnivo Administrator",
+      name: process.env.ADMIN_NAME?.trim() || "Mundivo Administrator",
       email: initialAdminEmail,
       role: "admin",
       passwordHash: hashPassword(initialAdminPassword),
@@ -540,7 +540,12 @@ app.post("/api/farmer/profile", (req, res) => {
   return res.json({ profile, message: "Farm details saved successfully." });
 });
 
-// Upload Verification Document
+// DEPRECATED: retained only for legacy local/self-hosted clients. The Mundivo
+// web app now uploads to the private Supabase Storage `farmer-documents`
+// bucket and records metadata in public.farm_documents. This endpoint uses a
+// separate in-memory server session, so it must not be used for new clients.
+// It can be retired after confirming no external consumer or un-migrated files
+// remain under uploads/documents.
 app.post("/api/farmer/document", upload.single("document"), (req, res) => {
   const account = getSessionUser(req);
   if (!account) return res.status(401).json({ error: "Sign in to upload documents." });
@@ -627,7 +632,7 @@ app.get("/api/health", (req, res) => {
   res.json({
     status: "ok",
     timestamp: new Date().toISOString(),
-    service: "Farnivo API",
+    service: "Mundivo API",
     geminiAvailable: isKeyConfigured,
   });
 });
@@ -655,12 +660,12 @@ app.post("/api/ai/chat", async (req, res) => {
     const fallbackResponse = generateLocalAgriculturalResponse(message, { farmerName: account.name, role: account.role, location: "Zimbabwe" });
     return res.json({
       reply: fallbackResponse,
-      source: "farnivo-agronomy-engine",
+      source: "mundivo-agronomy-engine",
     });
   }
 
   try {
-    const systemInstruction = `You are Farm AI, the premier intelligent agricultural advisor and agronomy specialist for Farnivo.
+    const systemInstruction = `You are Farm AI, the premier intelligent agricultural advisor and agronomy specialist for Mundivo.
 You specialize in African and specifically Zimbabwean agricultural contexts, agro-ecological Natural Regions (I through V), soil types (red clays, sandy loams, black turf), local crops (maize, soybeans, sorghum, wheat, tobacco, groundnuts, vegetables, macadamia, citrus), livestock (cattle/Boran/Mashona/Brahman, Boer goats, broiler/layer poultry, pigs), pest control (fall armyworm, bollworms, aphids, tick-borne diseases like Theileriosis/January disease), irrigation systems (drip, pivot, solar borehole), and farm agribusiness financial planning.
 
 Guidelines for your responses:
@@ -728,7 +733,7 @@ Guidelines for your responses:
     return res.json({
       reply: fallbackResponse,
       source: "fallback-agronomy-advisor",
-      note: "Served via Farnivo Agricultural Advisory Engine.",
+      note: "Served via Mundivo Agricultural Advisory Engine.",
     });
   }
 });
@@ -891,7 +896,7 @@ async function startServer() {
   }
 
   app.listen(PORT, "0.0.0.0", () => {
-    console.log(`Farnivo Server running on http://0.0.0.0:${PORT}`);
+    console.log(`Mundivo Server running on http://0.0.0.0:${PORT}`);
   });
 }
 

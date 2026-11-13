@@ -31,20 +31,53 @@ export interface User {
   investmentsCount?: number;
 }
 
+export interface FarmerDocument {
+  /** Present for documents backed by Supabase Storage. */
+  id?: string;
+  /** Authenticated farmer who owns this document. */
+  farmerId?: string;
+  /** Farm record this document belongs to. */
+  farmId?: string;
+  bucketId?: string;
+  storagePath?: string;
+  name: string;
+  type: string;
+  status: VerificationStatus;
+  uploadedAt?: string;
+  mimeType?: string;
+  fileSizeBytes?: number;
+  url?: string;
+  documentNumber?: string;
+  verificationNotes?: string;
+}
+
 export interface FarmerProfile {
   userId: string;
+  /** Database farm record ID, when the profile was loaded from or saved to Supabase. */
+  farmId?: string;
   farmName: string;
   location: string;
   province: string;
   farmSizeHa: number;
   experienceYears: number;
-  farmingType: 'Commercial' | 'Smallholder' | 'A2 Resettlement' | 'Horticulture' | 'Mixed Farming' | 'Organic';
+  farmingType: 'Commercial' | 'Smallholder' | 'A2 Resettlement' | 'Horticulture' | 'Mixed Farming' | 'Organic' | 'Unspecified';
   crops: string[];
   livestock: string[];
   description: string;
+  /**
+   * Farm financing and tenure details. These are part of the farm registration
+   * form, but are only optional here because older farm records may not include
+   * them (and the current `farms` table does not expose dedicated columns).
+   */
+  landTenure?: string;
+  leaseNumber?: string;
+  fundingRequired?: number;
+  projectedReturnPercent?: number;
+  expectedDurationMonths?: number;
+  purpose?: string;
   uniqueFeatures: string[];
   images: string[];
-  documents: { name: string; type: string; status: VerificationStatus; url?: string; documentNumber?: string }[];
+  documents: FarmerDocument[];
   totalRaised: number;
   activeOpportunitiesCount: number;
   verificationStatus?: VerificationStatus;
@@ -353,6 +386,11 @@ export interface VerificationRequest {
   status: 'pending' | 'approved' | 'rejected';
   rejectionReason?: string;
   adminNotes?: string;
+  /** Populated for documents loaded from Supabase Storage. */
+  storagePath?: string;
+  bucketId?: string;
+  mimeType?: string;
+  farmId?: string;
 }
 
 export type ReportStatus = 'pending' | 'open' | 'investigating' | 'under_review' | 'resolved' | 'dismissed';
