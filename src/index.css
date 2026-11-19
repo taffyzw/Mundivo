@@ -29,3 +29,97 @@
   scrollbar-width: none;
 }
 
+
+
+/* Discover investor card: deliberate high-contrast surfaces in both themes. */
+.discover-role-toggle {
+  color: #173b2c;
+  background: #e9edc9;
+  border: 1px solid #81b29a;
+}
+.discover-role-toggle:hover { background: #dfe6bd; }
+
+.discover-investor-card {
+  color: #24352b;
+  background: #fffefa;
+  border-color: #d8ded4;
+}
+.discover-investor-card__body { background: #f5f6ef; }
+.discover-investor-card__range {
+  color: #24352b;
+  background: #fffefa;
+  border-color: #d5ddd2;
+}
+.discover-investor-card__label { color: #596b5e; }
+.discover-investor-card__value,
+.discover-investor-card__link { color: #173f2e; }
+.discover-investor-card__description { color: #394b40; }
+.discover-investor-card__footer { border-color: #cbd5ca; color: #536459; }
+.discover-investor-card__hint { color: #536459; }
+
+:root.dark .discover-role-toggle,
+.dark .discover-role-toggle {
+  color: #e7efdf;
+  background: #263c2e;
+  border-color: #526b55;
+}
+:root.dark .discover-role-toggle:hover,
+.dark .discover-role-toggle:hover { background: #304b38; }
+
+:root.dark .discover-investor-card,
+.dark .discover-investor-card {
+  color: #f2f1e9;
+  background: #202923;
+  border-color: #465449;
+}
+:root.dark .discover-investor-card__body,
+.dark .discover-investor-card__body { background: #202923; }
+:root.dark .discover-investor-card__range,
+.dark .discover-investor-card__range {
+  color: #f2f1e9;
+  background: #29352d;
+  border-color: #4a5a4d;
+}
+:root.dark .discover-investor-card__label,
+.dark .discover-investor-card__label { color: #bdc9bb; }
+:root.dark .discover-investor-card__value,
+.dark .discover-investor-card__value,
+:root.dark .discover-investor-card__link,
+.dark .discover-investor-card__link { color: #c6dfb7; }
+:root.dark .discover-investor-card__description,
+.dark .discover-investor-card__description { color: #e0e5dc; }
+:root.dark .discover-investor-card__footer,
+.dark .discover-investor-card__footer {
+  border-color: #465449;
+  color: #c4cec2;
+}
+:root.dark .discover-investor-card__hint,
+.dark .discover-investor-card__hint { color: #c4cec2; }
+
+@media (prefers-color-scheme: dark) {
+  :root:not(.light) .discover-role-toggle {
+    color: #e7efdf;
+    background: #263c2e;
+    border-color: #526b55;
+  }
+  :root:not(.light) .discover-investor-card {
+    color: #f2f1e9;
+    background: #202923;
+    border-color: #465449;
+  }
+  :root:not(.light) .discover-investor-card__body { background: #202923; }
+  :root:not(.light) .discover-investor-card__range {
+    color: #f2f1e9;
+    background: #29352d;
+    border-color: #4a5a4d;
+  }
+  :root:not(.light) .discover-investor-card__label { color: #bdc9bb; }
+  :root:not(.light) .discover-investor-card__value,
+  :root:not(.light) .discover-investor-card__link { color: #c6dfb7; }
+  :root:not(.light) .discover-investor-card__description { color: #e0e5dc; }
+  :root:not(.light) .discover-investor-card__footer {
+    border-color: #465449;
+    color: #c4cec2;
+  }
+  :root:not(.light) .discover-investor-card__hint { color: #c4cec2; }
+}
