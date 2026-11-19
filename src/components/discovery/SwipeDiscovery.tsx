@@ -142,7 +142,7 @@ export const SwipeDiscovery: React.FC = () => {
           <button
             id="discover-role-toggle-btn"
             onClick={() => switchUserRole(isFarmer ? 'investor' : 'farmer')}
-            className="px-3 py-1.5 rounded-xl text-[11px] font-bold bg-[#E9EDC9] hover:bg-[#dfe4b8] text-[#1B4332] border border-[#81B29A]/40 transition-colors shrink-0"
+            className="discover-role-toggle px-3 py-1.5 rounded-xl text-[11px] font-bold transition-colors shrink-0"
             title="Switch viewing role"
           >
             Viewing as: <strong>{isFarmer ? 'Farmer' : 'Investor'}</strong>
@@ -473,7 +473,7 @@ const InvestorSwipeCard: React.FC<InvestorSwipeCardProps> = ({
       dragElastic={0.8}
       onDragEnd={handleDragEnd}
       onClick={onOpenDetails}
-      className="absolute inset-0 w-full h-full bg-white rounded-3xl shadow-xl border border-stone-200 overflow-hidden cursor-grab active:cursor-grabbing flex flex-col"
+      className="discover-investor-card absolute inset-0 w-full h-full rounded-3xl shadow-xl border overflow-hidden cursor-grab active:cursor-grabbing flex flex-col"
     >
       {/* Swipe Badges */}
       <motion.div
@@ -525,27 +525,27 @@ const InvestorSwipeCard: React.FC<InvestorSwipeCardProps> = ({
       </div>
 
       {/* Simple Card Details */}
-      <div className="p-4 sm:p-5 flex-1 flex flex-col justify-between bg-stone-50/70">
+      <div className="discover-investor-card__body p-4 sm:p-5 flex-1 flex flex-col justify-between">
         {/* Key Info: Investment Range & Category */}
-        <div className="p-3 rounded-2xl bg-white border border-stone-200/90 shadow-2xs">
-          <span className="text-[10px] font-bold text-stone-400 uppercase tracking-wider block">
+        <div className="discover-investor-card__range p-3 rounded-2xl border shadow-2xs">
+          <span className="discover-investor-card__label text-[10px] font-bold uppercase tracking-wider block">
             Investment Range
           </span>
-          <p className="text-lg font-black text-[#1B4332] flex items-center gap-1 mt-0.5">
+          <p className="discover-investor-card__value text-lg font-black flex items-center gap-1 mt-0.5">
             <DollarSign size={16} className="text-emerald-700 -ml-1 shrink-0" />
             {investor.investmentRange}
           </p>
         </div>
 
         {/* Short Description */}
-        <p className="text-xs text-stone-600 line-clamp-3 leading-relaxed font-medium my-2">
+        <p className="discover-investor-card__description text-xs line-clamp-3 leading-relaxed font-medium my-2">
           {investor.description}
         </p>
 
         {/* Tap Prompt Footer */}
-        <div className="pt-2 border-t border-stone-200/70 flex items-center justify-between text-xs text-stone-500 font-medium">
-          <span className="text-[11px] text-stone-400">Tap card for full investor profile</span>
-          <span className="text-xs font-bold text-[#1B4332] flex items-center gap-1">
+        <div className="discover-investor-card__footer pt-2 border-t flex items-center justify-between text-xs font-medium">
+          <span className="discover-investor-card__hint text-[11px]">Tap card for full investor profile</span>
+          <span className="discover-investor-card__link text-xs font-bold flex items-center gap-1">
             <span>View Profile</span>
             <ArrowRight size={13} />
           </span>
