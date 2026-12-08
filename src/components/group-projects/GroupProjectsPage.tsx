@@ -95,12 +95,12 @@ export const GroupProjectsPage: React.FC = () => {
 
   return (
     <div id="group-projects-page" className="max-w-7xl mx-auto w-full p-3 sm:p-6 space-y-6">
-      <div className="rounded-[32px] bg-[#1B4332] text-white p-6 sm:p-8 shadow-xl">
+      <div className="rounded-[32px] bg-[#1B3C2B] text-white p-6 sm:p-8 shadow-xl">
         <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
           <div>
-            <p className="text-[10px] font-black uppercase tracking-[0.22em] text-[#E9EDC9]">Group Projects</p>
+            <p className="text-[10px] font-black uppercase tracking-[0.22em] text-[#E5E0CE]">Group Projects</p>
             <h1 className="mt-2 text-2xl sm:text-3xl font-black">Collective farm funding for verified Zimbabwean projects</h1>
-            <p className="mt-2 text-sm text-[#F1F3EC]/85 max-w-2xl">
+            <p className="mt-2 text-sm text-[#EFEADF]/85 max-w-2xl">
               Multiple investors can record investment commitments toward a single farm project. This MVP tracks commitments only and does not process payment transfers.
             </p>
           </div>
@@ -108,7 +108,7 @@ export const GroupProjectsPage: React.FC = () => {
             <button
               type="button"
               onClick={() => setShowCreateForm((open) => !open)}
-              className="inline-flex items-center gap-2 rounded-2xl bg-[#E07A5F] px-5 py-3 text-xs font-black text-white shadow-md"
+              className="inline-flex items-center gap-2 rounded-2xl bg-[#B65C45] px-5 py-3 text-xs font-black text-white shadow-md"
             >
               <Plus size={16} />
               {showCreateForm ? 'Close form' : 'Create Group Project'}
@@ -121,8 +121,8 @@ export const GroupProjectsPage: React.FC = () => {
         <form onSubmit={handleCreate} className="rounded-[32px] border border-stone-200 bg-white p-5 sm:p-6 shadow-sm space-y-5">
           <div className="flex items-center justify-between gap-3">
             <div>
-              <p className="text-[10px] font-black uppercase tracking-[0.22em] text-[#1B4332]">Create Project</p>
-              <h2 className="text-xl font-black text-[#2D312E]">New Group Project</h2>
+              <p className="text-[10px] font-black uppercase tracking-[0.22em] text-[#1B3C2B]">Create Project</p>
+              <h2 className="text-xl font-black text-[#26332A]">New Group Project</h2>
             </div>
             <span className="rounded-full border border-amber-200 bg-amber-50 px-2.5 py-1 text-[10px] font-black uppercase tracking-[0.18em] text-amber-700">Submitted for review</span>
           </div>
@@ -187,7 +187,7 @@ export const GroupProjectsPage: React.FC = () => {
           </div>
 
           <div className="flex justify-end">
-            <button type="submit" disabled={isSubmitting} className="rounded-xl bg-[#1B4332] px-5 py-3 text-sm font-black text-white disabled:opacity-60">
+            <button type="submit" disabled={isSubmitting} className="rounded-xl bg-[#1B3C2B] px-5 py-3 text-sm font-black text-white disabled:opacity-60">
               {isSubmitting ? 'Submitting…' : 'Submit for Verification'}
             </button>
           </div>
@@ -197,7 +197,7 @@ export const GroupProjectsPage: React.FC = () => {
       {isAuthenticated && currentRole === 'farmer' && myProjects.length > 0 && (
         <section className="space-y-4">
           <div className="flex items-center justify-between">
-            <h2 className="text-lg font-black text-[#1B4332]">My Group Projects</h2>
+            <h2 className="text-lg font-black text-[#1B3C2B]">My Group Projects</h2>
             <span className="text-xs font-bold text-stone-500">{myProjects.length} projects</span>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -209,10 +209,10 @@ export const GroupProjectsPage: React.FC = () => {
                 <div key={project.id} className="rounded-[28px] border border-stone-200 bg-white p-5 shadow-sm">
                   <div className="flex items-start justify-between gap-3">
                     <div>
-                      <p className="text-[10px] font-black uppercase tracking-[0.2em] text-[#1B4332]">{project.cropType}</p>
-                      <h3 className="mt-1 text-lg font-black text-[#2D312E]">{project.projectName}</h3>
+                      <p className="text-[10px] font-black uppercase tracking-[0.2em] text-[#1B3C2B]">{project.cropType}</p>
+                      <h3 className="mt-1 text-lg font-black text-[#26332A]">{project.projectName}</h3>
                     </div>
-                    <span className="rounded-full bg-[#E9EDC9] px-2.5 py-1 text-[10px] font-black uppercase tracking-[0.15em] text-[#1B4332]">{project.status}</span>
+                    <span className="rounded-full bg-[#E5E0CE] px-2.5 py-1 text-[10px] font-black uppercase tracking-[0.15em] text-[#1B3C2B]">{project.status}</span>
                   </div>
                   <div className="mt-4 flex items-center gap-2 text-xs text-stone-500"><MapPin size={14} /> {project.location}</div>
                   <div className="mt-4 space-y-2">
@@ -220,11 +220,11 @@ export const GroupProjectsPage: React.FC = () => {
                       <span>${project.amountCommitted.toLocaleString()} committed</span>
                       <span>{progress}% funded</span>
                     </div>
-                    <div className="h-2.5 rounded-full bg-stone-100"><div className="h-full rounded-full bg-[#1B4332]" style={{ width: `${progress}%` }} /></div>
+                    <div className="h-2.5 rounded-full bg-stone-100"><div className="h-full rounded-full bg-[#1B3C2B]" style={{ width: `${progress}%` }} /></div>
                   </div>
                   <div className="mt-4 grid grid-cols-2 gap-2 text-xs text-stone-600">
-                    <div className="rounded-xl bg-stone-100 p-2"><span className="block text-[10px] uppercase tracking-[0.16em] text-stone-500">Target</span><b className="text-[#1B4332]">${project.fundingTarget.toLocaleString()}</b></div>
-                    <div className="rounded-xl bg-stone-100 p-2"><span className="block text-[10px] uppercase tracking-[0.16em] text-stone-500">Investors</span><b className="text-[#1B4332]">{project.numberOfInvestors}</b></div>
+                    <div className="rounded-xl bg-stone-100 p-2"><span className="block text-[10px] uppercase tracking-[0.16em] text-stone-500">Target</span><b className="text-[#1B3C2B]">${project.fundingTarget.toLocaleString()}</b></div>
+                    <div className="rounded-xl bg-stone-100 p-2"><span className="block text-[10px] uppercase tracking-[0.16em] text-stone-500">Investors</span><b className="text-[#1B3C2B]">{project.numberOfInvestors}</b></div>
                   </div>
                 </div>
               );
@@ -235,7 +235,7 @@ export const GroupProjectsPage: React.FC = () => {
 
       <section className="space-y-4">
         <div className="flex items-center justify-between">
-          <h2 className="text-lg font-black text-[#1B4332]">
+          <h2 className="text-lg font-black text-[#1B3C2B]">
             {currentRole === 'farmer' ? 'Open Group Projects' : 'Available Group Projects'}
           </h2>
           <span className="text-xs font-bold text-stone-500">{openProjects.length} open</span>
@@ -259,10 +259,10 @@ export const GroupProjectsPage: React.FC = () => {
                   <div className="p-5 space-y-4">
                     <div className="flex items-start justify-between gap-3">
                       <div>
-                        <p className="text-[10px] font-black uppercase tracking-[0.18em] text-[#1B4332]">{project.cropType}</p>
-                        <h3 className="mt-1 text-lg font-black text-[#2D312E]">{project.projectName}</h3>
+                        <p className="text-[10px] font-black uppercase tracking-[0.18em] text-[#1B3C2B]">{project.cropType}</p>
+                        <h3 className="mt-1 text-lg font-black text-[#26332A]">{project.projectName}</h3>
                       </div>
-                      <div className="flex items-center gap-1 rounded-full bg-[#E9EDC9] px-2 py-1 text-[10px] font-black text-[#1B4332]">
+                      <div className="flex items-center gap-1 rounded-full bg-[#E5E0CE] px-2 py-1 text-[10px] font-black text-[#1B3C2B]">
                         <ShieldCheck size={12} /> Verified
                       </div>
                     </div>
@@ -280,22 +280,22 @@ export const GroupProjectsPage: React.FC = () => {
                         <span>${project.amountCommitted.toLocaleString()} committed</span>
                         <span>{progress}% funded</span>
                       </div>
-                      <div className="h-2.5 rounded-full bg-stone-100"><div className="h-full rounded-full bg-[#1B4332]" style={{ width: `${progress}%` }} /></div>
+                      <div className="h-2.5 rounded-full bg-stone-100"><div className="h-full rounded-full bg-[#1B3C2B]" style={{ width: `${progress}%` }} /></div>
                     </div>
 
                     <div className="grid grid-cols-2 gap-2 text-xs text-stone-600">
-                      <div className="rounded-xl bg-stone-100 p-2.5"><span className="block text-[10px] uppercase tracking-[0.14em] text-stone-500">Target</span><b className="text-[#1B4332]">${project.fundingTarget.toLocaleString()}</b></div>
-                      <div className="rounded-xl bg-stone-100 p-2.5"><span className="block text-[10px] uppercase tracking-[0.14em] text-stone-500">Remaining</span><b className="text-[#1B4332]">${remaining.toLocaleString()}</b></div>
+                      <div className="rounded-xl bg-stone-100 p-2.5"><span className="block text-[10px] uppercase tracking-[0.14em] text-stone-500">Target</span><b className="text-[#1B3C2B]">${project.fundingTarget.toLocaleString()}</b></div>
+                      <div className="rounded-xl bg-stone-100 p-2.5"><span className="block text-[10px] uppercase tracking-[0.14em] text-stone-500">Remaining</span><b className="text-[#1B3C2B]">${remaining.toLocaleString()}</b></div>
                     </div>
 
-                    <div className="flex items-center justify-between text-xs font-bold text-[#1B4332]">
+                    <div className="flex items-center justify-between text-xs font-bold text-[#1B3C2B]">
                       <span>Min. ${project.minimumContribution.toLocaleString()}</span>
                       <span>{project.projectedInvestorReturn}% return</span>
                     </div>
 
                     <div className="flex gap-2 pt-1">
-                      <button type="button" onClick={() => setSelectedGroupProject(project)} className="flex-1 rounded-xl border border-stone-300 px-3 py-2 text-xs font-black text-[#1B4332]">VIEW PROJECT</button>
-                      <button type="button" onClick={() => setSelectedGroupProject(project)} className="flex-1 rounded-xl bg-[#1B4332] px-3 py-2 text-xs font-black text-white">JOIN PROJECT</button>
+                      <button type="button" onClick={() => setSelectedGroupProject(project)} className="flex-1 rounded-xl border border-stone-300 px-3 py-2 text-xs font-black text-[#1B3C2B]">VIEW PROJECT</button>
+                      <button type="button" onClick={() => setSelectedGroupProject(project)} className="flex-1 rounded-xl bg-[#1B3C2B] px-3 py-2 text-xs font-black text-white">JOIN PROJECT</button>
                     </div>
                   </div>
                 </article>

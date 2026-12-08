@@ -19,6 +19,9 @@ import { ProductDetailModal } from './ProductDetailModal';
 export const Marketplace: React.FC = () => {
   const {
     products,
+    productsLoadState,
+    productsLoadError,
+    refreshProducts,
     setIsProductUploadOpen,
     selectedProduct,
     setSelectedProduct,
@@ -65,10 +68,10 @@ export const Marketplace: React.FC = () => {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2">
-            <h1 className="text-2xl sm:text-3xl font-black text-[#1B4332] tracking-tight">
+            <h1 className="text-2xl sm:text-3xl font-black text-[#1B3C2B] tracking-tight">
               Farm Marketplace
             </h1>
-            <span className="px-3 py-0.5 rounded-full bg-[#E9EDC9] text-[#1B4332] border border-[#81B29A]/40 text-xs font-black uppercase">
+            <span className="px-3 py-0.5 rounded-full bg-[#E5E0CE] text-[#1B3C2B] border border-[#6F8B5E]/40 text-xs font-black uppercase">
               Direct from Farm
             </span>
           </div>
@@ -78,9 +81,25 @@ export const Marketplace: React.FC = () => {
           <p className="text-[11px] text-amber-700 font-medium mt-1">
             Listings and inquiries are cached on this device; server synchronisation is best-effort.
           </p>
+          {productsLoadState === 'loading' && (
+            <p className="text-[11px] text-stone-500 font-medium mt-1">Loading shared marketplace listings…</p>
+          )}
+          {productsLoadState === 'error' && (
+            <p className="text-[11px] text-rose-700 font-medium mt-1">
+              Shared listings could not be refreshed. Showing cached listings. {productsLoadError}
+            </p>
+          )}
         </div>
 
         <div className="flex items-center gap-2.5">
+          <button
+            type="button"
+            onClick={() => void refreshProducts()}
+            disabled={productsLoadState === 'loading'}
+            className="px-4 py-3 rounded-2xl border border-gray-200 bg-white hover:bg-[#EFEADF] text-[#1B3C2B] font-black text-xs sm:text-sm shadow-sm flex items-center gap-2 transition-colors disabled:opacity-60"
+          >
+            {productsLoadState === 'loading' ? 'Refreshing…' : 'Refresh Listings'}
+          </button>
           <button
             id="list-produce-btn"
             onClick={() => {
@@ -94,7 +113,7 @@ export const Marketplace: React.FC = () => {
               }
               setIsProductUploadOpen(true);
             }}
-            className="px-5 py-3 rounded-2xl bg-[#1B4332] hover:bg-[#153427] text-white font-black text-xs sm:text-sm shadow-md shadow-[#1B4332]/25 flex items-center gap-2 transition-transform active:scale-95"
+            className="px-5 py-3 rounded-2xl bg-[#1B3C2B] hover:bg-[#142E21] text-white font-black text-xs sm:text-sm shadow-md shadow-[#1B3C2B]/25 flex items-center gap-2 transition-transform active:scale-95"
           >
             <Plus size={16} />
             <span>List New Product</span>
@@ -114,7 +133,7 @@ export const Marketplace: React.FC = () => {
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search produce by name, crop or district (e.g. Maize, Mazowe, Tomatoes)..."
-              className="w-full pl-10 pr-4 py-2.5 text-xs sm:text-sm rounded-xl border border-gray-200 bg-[#F8F9F4] focus:bg-white focus:outline-hidden focus:ring-2 focus:ring-[#1B4332] text-[#2D312E] font-medium"
+              className="w-full pl-10 pr-4 py-2.5 text-xs sm:text-sm rounded-xl border border-gray-200 bg-[#F7F2E7] focus:bg-white focus:outline-hidden focus:ring-2 focus:ring-[#1B3C2B] text-[#26332A] font-medium"
             />
           </div>
 
@@ -124,7 +143,7 @@ export const Marketplace: React.FC = () => {
               id="marketplace-province-select"
               value={selectedProvince}
               onChange={(e) => setSelectedProvince(e.target.value)}
-              className="w-full p-2.5 text-xs sm:text-sm rounded-xl border border-gray-200 bg-[#F8F9F4] text-[#2D312E] font-medium focus:bg-white focus:outline-hidden focus:ring-2 focus:ring-[#1B4332]"
+              className="w-full p-2.5 text-xs sm:text-sm rounded-xl border border-gray-200 bg-[#F7F2E7] text-[#26332A] font-medium focus:bg-white focus:outline-hidden focus:ring-2 focus:ring-[#1B3C2B]"
             >
               <option value="All">All Regions</option>
               <option value="Mashonaland Central">Mashonaland Central</option>
@@ -140,11 +159,11 @@ export const Marketplace: React.FC = () => {
             onClick={() => setOrganicOnly(!organicOnly)}
             className={`px-4 py-2.5 rounded-xl text-xs font-bold flex items-center gap-1.5 border transition-colors shrink-0 ${
               organicOnly
-                ? 'bg-[#1B4332] text-white border-[#1B4332]'
-                : 'bg-[#F8F9F4] text-[#2D312E] border-gray-200 hover:bg-[#F1F3EC]'
+                ? 'bg-[#1B3C2B] text-white border-[#1B3C2B]'
+                : 'bg-[#F7F2E7] text-[#26332A] border-gray-200 hover:bg-[#EFEADF]'
             }`}
           >
-            <Leaf size={14} className={organicOnly ? 'text-white' : 'text-[#81B29A]'} />
+            <Leaf size={14} className={organicOnly ? 'text-white' : 'text-[#6F8B5E]'} />
             <span>Organic Only</span>
           </button>
         </div>
@@ -157,8 +176,8 @@ export const Marketplace: React.FC = () => {
               onClick={() => setSelectedCategory(cat)}
               className={`shrink-0 text-xs px-3.5 py-1.5 rounded-full font-bold transition-all ${
                 selectedCategory === cat
-                  ? 'bg-[#1B4332] text-white shadow-xs'
-                  : 'bg-[#F1F3EC] hover:bg-[#E9EDC9] text-[#2D312E]'
+                  ? 'bg-[#1B3C2B] text-white shadow-xs'
+                  : 'bg-[#EFEADF] hover:bg-[#E5E0CE] text-[#26332A]'
               }`}
             >
               {cat}
@@ -195,14 +214,14 @@ export const Marketplace: React.FC = () => {
                   </span>
                 )}
                 {product.organic && (
-                  <span className="px-2.5 py-0.5 rounded-full bg-[#1B4332] text-[#E9EDC9] border border-[#81B29A]/40 text-[10px] font-black">
+                  <span className="px-2.5 py-0.5 rounded-full bg-[#1B3C2B] text-[#E5E0CE] border border-[#6F8B5E]/40 text-[10px] font-black">
                     Organic
                   </span>
                 )}
               </div>
 
               <div className="absolute bottom-2.5 left-2.5 right-2.5 text-white">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-[#E9EDC9]">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-[#E5E0CE]">
                   {product.category}
                 </span>
                 <h3 className="text-base font-black truncate leading-tight">{product.name}</h3>
@@ -217,7 +236,7 @@ export const Marketplace: React.FC = () => {
                 </p>
 
                 <div className="flex items-center gap-1 text-xs text-stone-500 font-medium">
-                  <MapPin size={13} className="text-[#81B29A] shrink-0" />
+                  <MapPin size={13} className="text-[#6F8B5E] shrink-0" />
                   <span className="truncate">{product.location}</span>
                 </div>
               </div>
@@ -226,14 +245,14 @@ export const Marketplace: React.FC = () => {
               <div className="pt-3 border-t border-gray-100 flex items-center justify-between">
                 <div>
                   <span className="text-[10px] text-stone-400 font-bold block uppercase tracking-wider">Asking Price</span>
-                  <span className="text-base font-black text-[#1B4332]">
+                  <span className="text-base font-black text-[#1B3C2B]">
                     ${product.pricePerUnit ?? product.price ?? 0} <span className="text-xs font-medium text-stone-400">/{product.unit}</span>
                   </span>
                 </div>
 
                 <div className="text-right">
                   <span className="text-[10px] text-stone-400 font-bold block uppercase tracking-wider">Available</span>
-                  <span className="text-xs font-black text-[#2D312E]">
+                  <span className="text-xs font-black text-[#26332A]">
                     {product.quantityAvailable} {product.unit}s
                   </span>
                 </div>
@@ -247,7 +266,7 @@ export const Marketplace: React.FC = () => {
       {filteredProducts.length === 0 && (
         <div className="text-center py-16 px-4 bg-white rounded-[32px] border border-gray-200 max-w-md mx-auto space-y-3 shadow-md">
           <ShoppingBag size={40} className="mx-auto text-stone-400" />
-          <h3 className="text-lg font-black text-[#1B4332]">No Farm Produce Found</h3>
+          <h3 className="text-lg font-black text-[#1B3C2B]">No Farm Produce Found</h3>
           <p className="text-xs text-stone-500 font-medium">
             No active listings match your selected search criteria or filter combinations.
           </p>
@@ -258,7 +277,7 @@ export const Marketplace: React.FC = () => {
               setSelectedProvince('All');
               setOrganicOnly(false);
             }}
-            className="px-5 py-2.5 rounded-xl bg-[#1B4332] text-white font-bold text-xs"
+            className="px-5 py-2.5 rounded-xl bg-[#1B3C2B] text-white font-bold text-xs"
           >
             Clear Filters
           </button>

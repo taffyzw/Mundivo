@@ -89,7 +89,7 @@ export const OpportunityDetailModal: React.FC = () => {
     <>
       <div
         id="opportunity-detail-modal-overlay"
-        className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-black/75 backdrop-blur-xs overflow-y-auto"
+        className="ui-modal-overlay"
       >
         <div
           id="opportunity-detail-card"
@@ -101,7 +101,7 @@ export const OpportunityDetailModal: React.FC = () => {
               id="save-opportunity-btn"
               onClick={handleSaveToggle}
               className={`p-2 rounded-full backdrop-blur-md transition-colors shadow-md ${
-                isSaved ? 'bg-[#D4A373] text-white' : 'bg-white/80 text-stone-700 hover:bg-white'
+                isSaved ? 'bg-[#C49A6C] text-white' : 'bg-white/80 text-stone-700 hover:bg-white'
               }`}
               title="Save opportunity"
             >
@@ -150,13 +150,13 @@ export const OpportunityDetailModal: React.FC = () => {
                         Farm verification pending
                       </span>
                     )}
-                    <span className="px-2.5 py-0.5 rounded-full bg-white/95 text-[#1B4332] text-xs font-black backdrop-blur-xs">
+                    <span className="px-2.5 py-0.5 rounded-full bg-white/95 text-[#1B3C2B] text-xs font-black backdrop-blur-xs">
                       {opp.landTenure}
                     </span>
                   </div>
                   <h2 className="text-xl sm:text-2xl font-black text-white tracking-tight">{opp.farmName}</h2>
                   <p className="text-xs sm:text-sm text-stone-200 font-medium flex items-center gap-1">
-                    <MapPin size={14} className="text-[#81B29A] shrink-0" />
+                    <MapPin size={14} className="text-[#6F8B5E] shrink-0" />
                     <span>{opp.location}</span>
                   </p>
                 </div>
@@ -170,7 +170,7 @@ export const OpportunityDetailModal: React.FC = () => {
                       key={idx}
                       onClick={() => setActiveImageIndex(idx)}
                       className={`w-2.5 h-2.5 rounded-full transition-all ${
-                        activeImageIndex === idx ? 'bg-[#E9EDC9] w-6' : 'bg-white/60 hover:bg-white'
+                        activeImageIndex === idx ? 'bg-[#E5E0CE] w-6' : 'bg-white/60 hover:bg-white'
                       }`}
                     />
                   ))}
@@ -179,23 +179,23 @@ export const OpportunityDetailModal: React.FC = () => {
             </div>
 
             {/* Key Metrics Grid */}
-            <div className="p-4 sm:p-6 bg-[#F8F9F4] border-b border-gray-200">
+            <div className="p-4 sm:p-6 bg-[#F7F2E7] border-b border-gray-200">
               {/* Progress Bar */}
               <div className="mb-5 space-y-2">
                 <div className="flex justify-between items-baseline">
                   <div>
-                    <span className="text-2xl font-black text-[#1B4332]">${opp.amountRaised.toLocaleString()}</span>
+                    <span className="text-2xl font-black text-[#1B3C2B]">${opp.amountRaised.toLocaleString()}</span>
                     <span className="text-xs text-stone-500 font-bold ml-1.5">
                       raised of ${opp.fundingRequired.toLocaleString()} target
                     </span>
                   </div>
-                  <span className="text-xs font-black text-[#1B4332] bg-[#E9EDC9] border border-[#81B29A]/30 px-3 py-1 rounded-full">
+                  <span className="text-xs font-black text-[#1B3C2B] bg-[#E5E0CE] border border-[#6F8B5E]/30 px-3 py-1 rounded-full">
                     {fundedPercent}% Funded
                   </span>
                 </div>
                 <div className="w-full bg-stone-200 h-2.5 rounded-full overflow-hidden">
                   <div
-                    className="bg-[#1B4332] h-full rounded-full transition-all duration-500"
+                    className="bg-[#1B3C2B] h-full rounded-full transition-all duration-500"
                     style={{ width: `${fundedPercent}%` }}
                   />
                 </div>
@@ -205,7 +205,7 @@ export const OpportunityDetailModal: React.FC = () => {
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                 <div className="p-3.5 bg-white rounded-2xl border border-gray-200 shadow-2xs">
                   <span className="text-[11px] font-bold text-stone-500 uppercase tracking-wider block">Projected Return</span>
-                  <div className="flex items-center gap-1 mt-0.5 text-[#1B4332] font-black text-lg">
+                  <div className="flex items-center gap-1 mt-0.5 text-[#1B3C2B] font-black text-lg">
                     <TrendingUp size={16} />
                     <span>{opp.projectedReturnPercent}%</span>
                   </div>
@@ -221,7 +221,7 @@ export const OpportunityDetailModal: React.FC = () => {
 
                 <div className="p-3.5 bg-white rounded-2xl border border-gray-200 shadow-2xs">
                   <span className="text-[11px] font-bold text-stone-500 uppercase tracking-wider block">Risk Grade</span>
-                  <div className="flex items-center gap-1 mt-0.5 text-[#E07A5F] font-black text-lg">
+                  <div className="flex items-center gap-1 mt-0.5 text-[#B65C45] font-black text-lg">
                     <Shield size={16} />
                     <span>{opp.riskLevel}</span>
                   </div>
@@ -230,7 +230,7 @@ export const OpportunityDetailModal: React.FC = () => {
                 <div className="p-3.5 bg-white rounded-2xl border border-gray-200 shadow-2xs">
                   <span className="text-[11px] font-bold text-stone-500 uppercase tracking-wider block">Capacity Target</span>
                   <div className="flex items-center gap-1 mt-0.5 text-stone-900 font-black text-xs sm:text-sm line-clamp-1">
-                    <Sprout size={16} className="text-[#81B29A] shrink-0" />
+                    <Sprout size={16} className="text-[#6F8B5E] shrink-0" />
                     <span className="truncate">{opp.productionCapacity.split(' ')[0]} MT</span>
                   </div>
                 </div>
@@ -243,7 +243,7 @@ export const OpportunityDetailModal: React.FC = () => {
                 onClick={() => setActiveSection('overview')}
                 className={`py-3.5 px-4 text-xs sm:text-sm font-black border-b-2 transition-colors ${
                   activeSection === 'overview'
-                    ? 'border-[#1B4332] text-[#1B4332]'
+                    ? 'border-[#1B3C2B] text-[#1B3C2B]'
                     : 'border-transparent text-stone-500 hover:text-stone-800'
                 }`}
               >
@@ -253,7 +253,7 @@ export const OpportunityDetailModal: React.FC = () => {
                 onClick={() => setActiveSection('financials')}
                 className={`py-3.5 px-4 text-xs sm:text-sm font-black border-b-2 transition-colors ${
                   activeSection === 'financials'
-                    ? 'border-[#1B4332] text-[#1B4332]'
+                    ? 'border-[#1B3C2B] text-[#1B3C2B]'
                     : 'border-transparent text-stone-500 hover:text-stone-800'
                 }`}
               >
@@ -263,7 +263,7 @@ export const OpportunityDetailModal: React.FC = () => {
                 onClick={() => setActiveSection('plan')}
                 className={`py-3.5 px-4 text-xs sm:text-sm font-black border-b-2 transition-colors ${
                   activeSection === 'plan'
-                    ? 'border-[#1B4332] text-[#1B4332]'
+                    ? 'border-[#1B3C2B] text-[#1B3C2B]'
                     : 'border-transparent text-stone-500 hover:text-stone-800'
                 }`}
               >
@@ -276,21 +276,21 @@ export const OpportunityDetailModal: React.FC = () => {
               {activeSection === 'overview' && (
                 <div className="space-y-5">
                   {/* Farmer Info Card */}
-                  <div className="flex items-center gap-3.5 p-4 rounded-[24px] bg-[#E9EDC9]/40 border border-[#81B29A]/30">
+                  <div className="flex items-center gap-3.5 p-4 rounded-[24px] bg-[#E5E0CE]/40 border border-[#6F8B5E]/30">
                     <img
                       src={opp.farmerAvatar}
                       alt={opp.farmerName}
-                      className="w-14 h-14 rounded-2xl object-cover border-2 border-[#1B4332] shadow-xs"
+                      className="w-14 h-14 rounded-2xl object-cover border-2 border-[#1B3C2B] shadow-xs"
                     />
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-1.5">
-                        <h4 className="font-black text-[#1B4332] text-sm sm:text-base">{opp.farmerName}</h4>
+                        <h4 className="font-black text-[#1B3C2B] text-sm sm:text-base">{opp.farmerName}</h4>
                         {opp.verificationStatus === 'verified' && (
                           <VerificationBadge type="verified_farmer" size="sm" showLabel={false} />
                         )}
                       </div>
                       <p className="text-xs text-stone-600 font-medium">Lead Producer • {opp.farmName}</p>
-                      <div className="flex items-center gap-2 text-xs font-bold text-[#1B4332] mt-1">
+                      <div className="flex items-center gap-2 text-xs font-bold text-[#1B3C2B] mt-1">
                         <span>Crops: {opp.crops.join(', ')}</span>
                       </div>
                     </div>
@@ -301,7 +301,7 @@ export const OpportunityDetailModal: React.FC = () => {
                     <h4 className="text-xs font-black text-stone-700 uppercase tracking-wider">
                       Funding Purpose & Target Use
                     </h4>
-                    <p className="text-sm text-[#2D312E] leading-relaxed bg-[#F8F9F4] p-4 rounded-2xl border border-gray-200 font-medium">
+                    <p className="text-sm text-[#26332A] leading-relaxed bg-[#F7F2E7] p-4 rounded-2xl border border-gray-200 font-medium">
                       {opp.purpose}
                     </p>
                   </div>
@@ -321,12 +321,12 @@ export const OpportunityDetailModal: React.FC = () => {
 
                   {/* Agricultural Specs */}
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
-                    <div className="p-4 rounded-2xl bg-[#F8F9F4] border border-gray-200 text-xs space-y-1">
-                      <span className="font-black text-[#1B4332] block">Expected Harvest & Cycle</span>
+                    <div className="p-4 rounded-2xl bg-[#F7F2E7] border border-gray-200 text-xs space-y-1">
+                      <span className="font-black text-[#1B3C2B] block">Expected Harvest & Cycle</span>
                       <span className="text-stone-600 font-medium">{opp.expectedHarvest}</span>
                     </div>
-                    <div className="p-4 rounded-2xl bg-[#F8F9F4] border border-gray-200 text-xs space-y-1">
-                      <span className="font-black text-[#1B4332] block">Production Output Target</span>
+                    <div className="p-4 rounded-2xl bg-[#F7F2E7] border border-gray-200 text-xs space-y-1">
+                      <span className="font-black text-[#1B3C2B] block">Production Output Target</span>
                       <span className="text-stone-600 font-medium">{opp.productionCapacity}</span>
                     </div>
                   </div>
@@ -343,10 +343,10 @@ export const OpportunityDetailModal: React.FC = () => {
                       {opp.financialBreakdown.map((item, index) => (
                         <div key={index} className="flex justify-between items-center p-3.5 text-xs sm:text-sm">
                           <span className="font-medium text-stone-800">{item.item}</span>
-                          <span className="font-black text-[#1B4332]">${item.cost.toLocaleString()}</span>
+                          <span className="font-black text-[#1B3C2B]">${item.cost.toLocaleString()}</span>
                         </div>
                       ))}
-                      <div className="flex justify-between items-center p-3.5 bg-[#F8F9F4] font-black text-sm text-[#1B4332]">
+                      <div className="flex justify-between items-center p-3.5 bg-[#F7F2E7] font-black text-sm text-[#1B3C2B]">
                         <span>Total Input Allocation</span>
                         <span>${opp.fundingRequired.toLocaleString()} USD</span>
                       </div>
@@ -354,8 +354,8 @@ export const OpportunityDetailModal: React.FC = () => {
                   </div>
 
                   {/* Returns Modeling Calculator */}
-                  <div className="p-5 rounded-[24px] bg-[#1B4332] text-white space-y-3">
-                    <h4 className="text-xs font-black uppercase tracking-wider text-[#E9EDC9]">
+                  <div className="p-5 rounded-[24px] bg-[#1B3C2B] text-white space-y-3">
+                    <h4 className="text-xs font-black uppercase tracking-wider text-[#E5E0CE]">
                       Returns Simulation Example ($5,000 Pledge)
                     </h4>
                     <div className="grid grid-cols-3 gap-3 text-center pt-2">
@@ -365,13 +365,13 @@ export const OpportunityDetailModal: React.FC = () => {
                       </div>
                       <div className="p-3 rounded-2xl bg-white/10">
                         <span className="text-[11px] text-stone-300 block font-medium">Projected Gain</span>
-                        <span className="text-base font-black text-[#E9EDC9]">
+                        <span className="text-base font-black text-[#E5E0CE]">
                           +${Math.round(5000 * (opp.projectedReturnPercent / 100))}
                         </span>
                       </div>
                       <div className="p-3 rounded-2xl bg-white/10">
                         <span className="text-[11px] text-stone-300 block font-medium">Gross Payout</span>
-                        <span className="text-base font-black text-[#D4A373]">
+                        <span className="text-base font-black text-[#C49A6C]">
                           ${Math.round(5000 * (1 + opp.projectedReturnPercent / 100))}
                         </span>
                       </div>
@@ -391,26 +391,26 @@ export const OpportunityDetailModal: React.FC = () => {
                       {opp.milestones.map((milestone, idx) => (
                         <div
                           key={idx}
-                          className="flex items-center justify-between p-4 rounded-2xl border border-gray-200 bg-[#F8F9F4]"
+                          className="flex items-center justify-between p-4 rounded-2xl border border-gray-200 bg-[#F7F2E7]"
                         >
                           <div className="flex items-center gap-3">
                             <div
                               className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-black ${
                                 milestone.completed
-                                  ? 'bg-[#1B4332] text-white'
+                                  ? 'bg-[#1B3C2B] text-white'
                                   : 'bg-stone-300 text-stone-700'
                               }`}
                             >
                               {milestone.completed ? <CheckCircle2 size={14} /> : idx + 1}
                             </div>
-                            <span className="text-xs sm:text-sm font-bold text-[#2D312E]">
+                            <span className="text-xs sm:text-sm font-bold text-[#26332A]">
                               {milestone.title}
                             </span>
                           </div>
                           <span
                             className={`text-xs font-black px-3 py-1 rounded-full ${
                               milestone.completed
-                                ? 'bg-[#E9EDC9] text-[#1B4332] border border-[#81B29A]/30'
+                                ? 'bg-[#E5E0CE] text-[#1B3C2B] border border-[#6F8B5E]/30'
                                 : 'bg-stone-200 text-stone-700'
                             }`}
                           >
@@ -426,10 +426,10 @@ export const OpportunityDetailModal: React.FC = () => {
                     <h4 className="text-xs font-black text-stone-700 uppercase tracking-wider">
                       Agronomy Production Protocol
                     </h4>
-                    <ul className="space-y-2 text-xs sm:text-sm text-[#2D312E]">
+                    <ul className="space-y-2 text-xs sm:text-sm text-[#26332A]">
                       {opp.productionPlan.map((step, idx) => (
-                        <li key={idx} className="flex items-start gap-2.5 p-3 rounded-xl bg-[#F8F9F4] border border-gray-200 font-medium">
-                          <span className="font-black text-[#1B4332] shrink-0 mt-0.5">•</span>
+                        <li key={idx} className="flex items-start gap-2.5 p-3 rounded-xl bg-[#F7F2E7] border border-gray-200 font-medium">
+                          <span className="font-black text-[#1B3C2B] shrink-0 mt-0.5">•</span>
                           <span>{step}</span>
                         </li>
                       ))}
@@ -465,14 +465,14 @@ export const OpportunityDetailModal: React.FC = () => {
           <div className="p-4 sm:p-5 border-t border-gray-200 bg-white flex flex-col sm:flex-row items-center justify-between gap-3 shadow-lg z-20">
             <div className="hidden sm:block">
               <span className="text-xs text-stone-500 font-bold uppercase tracking-wider block">Projected Return</span>
-              <span className="text-lg font-black text-[#1B4332]">{opp.projectedReturnPercent}% Return Rate</span>
+              <span className="text-lg font-black text-[#1B3C2B]">{opp.projectedReturnPercent}% Return Rate</span>
             </div>
 
             <div className="flex items-center gap-2.5 w-full sm:w-auto">
               <button
                 id="message-farmer-btn"
                 onClick={handleMessageFarmer}
-                className="flex-1 sm:flex-none px-5 py-3 rounded-xl border border-gray-200 hover:bg-[#F8F9F4] text-[#1B4332] font-black text-xs sm:text-sm flex items-center justify-center gap-2 transition-colors"
+                className="flex-1 sm:flex-none px-5 py-3 rounded-xl border border-gray-200 hover:bg-[#F7F2E7] text-[#1B3C2B] font-black text-xs sm:text-sm flex items-center justify-center gap-2 transition-colors"
               >
                 <MessageSquare size={16} />
                 <span>Message Farmer</span>
@@ -487,7 +487,7 @@ export const OpportunityDetailModal: React.FC = () => {
                   }
                   setIsPledgeModalInternalOpen(true);
                 }}
-                className="flex-2 sm:flex-none px-6 py-3 rounded-xl bg-[#1B4332] hover:bg-[#153427] text-white font-black text-xs sm:text-sm shadow-md hover:shadow-lg flex items-center justify-center gap-2 transition-all transform active:scale-98"
+                className="flex-2 sm:flex-none px-6 py-3 rounded-xl bg-[#1B3C2B] hover:bg-[#142E21] text-white font-black text-xs sm:text-sm shadow-md hover:shadow-lg flex items-center justify-center gap-2 transition-all transform active:scale-98"
               >
                 <DollarSign size={18} />
                 <span>Express Investment Interest</span>

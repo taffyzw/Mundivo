@@ -27,12 +27,12 @@ export const AdminGroupProjectReview: React.FC = () => {
         <div key={project.id} className="rounded-[30px] border border-stone-200 bg-white p-5 shadow-sm">
           <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
             <div>
-              <p className="text-[10px] font-black uppercase tracking-[0.18em] text-[#1B4332]">{project.cropType}</p>
-              <h3 className="mt-1 text-xl font-black text-[#2D312E]">{project.projectName}</h3>
+              <p className="text-[10px] font-black uppercase tracking-[0.18em] text-[#1B3C2B]">{project.cropType}</p>
+              <h3 className="mt-1 text-xl font-black text-[#26332A]">{project.projectName}</h3>
               <p className="mt-1 text-sm text-stone-600">{project.location}</p>
             </div>
             <div className="flex items-center gap-2">
-              <button type="button" onClick={() => handleAction(project.id, 'approved')} className="inline-flex items-center gap-2 rounded-xl bg-[#1B4332] px-4 py-2 text-xs font-black text-white"><CheckCircle2 size={14} /> APPROVE PROJECT</button>
+              <button type="button" onClick={() => handleAction(project.id, 'approved')} className="inline-flex items-center gap-2 rounded-xl bg-[#1B3C2B] px-4 py-2 text-xs font-black text-white"><CheckCircle2 size={14} /> APPROVE PROJECT</button>
               <button type="button" onClick={() => handleAction(project.id, 'rejected')} className="inline-flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-2 text-xs font-black text-rose-700"><XCircle size={14} /> REJECT PROJECT</button>
             </div>
           </div>
@@ -40,10 +40,10 @@ export const AdminGroupProjectReview: React.FC = () => {
           <p className="mt-4 text-sm text-stone-700">{project.description}</p>
 
           <div className="mt-4 grid grid-cols-2 md:grid-cols-4 gap-3 text-xs text-stone-600">
-            <div className="rounded-xl bg-stone-100 p-2.5"><span className="block text-[10px] uppercase tracking-[0.14em] text-stone-500">Target</span><b className="text-[#1B4332]">${project.fundingTarget.toLocaleString()}</b></div>
-            <div className="rounded-xl bg-stone-100 p-2.5"><span className="block text-[10px] uppercase tracking-[0.14em] text-stone-500">Min</span><b className="text-[#1B4332]">${project.minimumContribution.toLocaleString()}</b></div>
-            <div className="rounded-xl bg-stone-100 p-2.5"><span className="block text-[10px] uppercase tracking-[0.14em] text-stone-500">Duration</span><b className="text-[#1B4332]">{project.projectDuration} months</b></div>
-            <div className="rounded-xl bg-stone-100 p-2.5"><span className="block text-[10px] uppercase tracking-[0.14em] text-stone-500">Return</span><b className="text-[#1B4332]">{project.projectedInvestorReturn}%</b></div>
+            <div className="rounded-xl bg-stone-100 p-2.5"><span className="block text-[10px] uppercase tracking-[0.14em] text-stone-500">Target</span><b className="text-[#1B3C2B]">${project.fundingTarget.toLocaleString()}</b></div>
+            <div className="rounded-xl bg-stone-100 p-2.5"><span className="block text-[10px] uppercase tracking-[0.14em] text-stone-500">Min</span><b className="text-[#1B3C2B]">${project.minimumContribution.toLocaleString()}</b></div>
+            <div className="rounded-xl bg-stone-100 p-2.5"><span className="block text-[10px] uppercase tracking-[0.14em] text-stone-500">Duration</span><b className="text-[#1B3C2B]">{project.projectDuration} months</b></div>
+            <div className="rounded-xl bg-stone-100 p-2.5"><span className="block text-[10px] uppercase tracking-[0.14em] text-stone-500">Return</span><b className="text-[#1B3C2B]">{project.projectedInvestorReturn}%</b></div>
           </div>
 
           <label className="mt-4 block text-xs font-bold uppercase text-stone-700">

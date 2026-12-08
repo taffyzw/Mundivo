@@ -640,7 +640,7 @@ app.get("/api/health", (req, res) => {
 // Farm AI Chat Endpoint
 app.post("/api/ai/chat", async (req, res) => {
   const account = getSessionUser(req);
-  if (!account) return res.status(401).json({ error: "Sign in to use Farm AI." });
+  if (!account) return res.status(401).json({ error: "Sign in to use Mundi." });
   const { message = "", conversationHistory = [], imageBase64, imageMimeType } = req.body || {};
 
   if (typeof message !== "string" || message.length > 4000 || (imageBase64 && (typeof imageBase64 !== "string" || imageBase64.length > 12_000_000))) {
@@ -865,7 +865,7 @@ For 1 to 5 hectares of commercial horticulture or orchards:
 3. **Plant Population:** 44,000 to 55,000 plants/ha (spaced 90cm between rows and 20–25cm within rows).`;
   }
 
-  return `### 🌾 Farm AI Agricultural Advisory
+  return `### 🌾 Mundi Agricultural Advisory
 
 Thank you for your inquiry on **${query}**.
 

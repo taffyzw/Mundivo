@@ -23,7 +23,7 @@ export const MatchModal: React.FC = () => {
           particleCount: 70,
           spread: 60,
           origin: { y: 0.6 },
-          colors: ['#1B4332', '#81B29A', '#D4A373', '#E07A5F'],
+          colors: ['#1B3C2B', '#6F8B5E', '#C49A6C', '#B65C45'],
         });
       } catch (err) {
         // Safe fallback
@@ -79,7 +79,7 @@ export const MatchModal: React.FC = () => {
   return (
     <div
       id="match-modal-overlay"
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-xs animate-in fade-in duration-200"
+      className="ui-modal-overlay"
     >
       <div
         id="match-modal-card"
@@ -95,17 +95,17 @@ export const MatchModal: React.FC = () => {
         </button>
 
         {/* Match Header Tag */}
-        <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#E9EDC9] text-[#1B4332] text-xs font-bold uppercase tracking-wider mb-3 border border-[#81B29A]/40">
-          <Sparkles size={14} className="text-[#D4A373] fill-[#D4A373]" />
+        <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#E5E0CE] text-[#1B3C2B] text-xs font-bold uppercase tracking-wider mb-3 border border-[#6F8B5E]/40">
+          <Sparkles size={14} className="text-[#C49A6C] fill-[#C49A6C]" />
           <span>Mutual Interest</span>
         </div>
 
-        <h2 className="text-2xl sm:text-3xl font-extrabold text-[#1B4332] tracking-tight">
+        <h2 className="text-2xl sm:text-3xl font-extrabold text-[#1B3C2B] tracking-tight">
           🎉 It's a Match!
         </h2>
 
         <p className="text-sm text-stone-600 font-medium mt-2 max-w-xs mx-auto">
-          You and <strong className="text-[#1B4332]">{otherPersonName}</strong> both expressed interest in partnering together!
+          You and <strong className="text-[#1B3C2B]">{otherPersonName}</strong> both expressed interest in partnering together!
         </p>
 
         {/* Avatars with Heart Center */}
@@ -114,14 +114,14 @@ export const MatchModal: React.FC = () => {
             <img
               src={currentMatchModal.farmerAvatar}
               alt={currentMatchModal.farmerName}
-              className="w-18 h-18 sm:w-20 sm:h-20 rounded-2xl object-cover border-3 border-[#1B4332] shadow-md bg-stone-100"
+              className="w-18 h-18 sm:w-20 sm:h-20 rounded-2xl object-cover border-3 border-[#1B3C2B] shadow-md bg-stone-100"
             />
-            <span className="absolute -bottom-1 -right-1 p-1 bg-[#1B4332] text-white rounded-full">
+            <span className="absolute -bottom-1 -right-1 p-1 bg-[#1B3C2B] text-white rounded-full">
               <CheckCircle2 size={12} />
             </span>
           </div>
 
-          <div className="w-11 h-11 rounded-full bg-[#E07A5F] text-white flex items-center justify-center shadow-md animate-pulse shrink-0">
+          <div className="w-11 h-11 rounded-full bg-[#B65C45] text-white flex items-center justify-center shadow-md animate-pulse shrink-0">
             <Heart size={22} className="fill-white" />
           </div>
 
@@ -129,17 +129,17 @@ export const MatchModal: React.FC = () => {
             <img
               src={currentMatchModal.investorAvatar}
               alt={currentMatchModal.investorName}
-              className="w-18 h-18 sm:w-20 sm:h-20 rounded-2xl object-cover border-3 border-[#D4A373] shadow-md bg-stone-100"
+              className="w-18 h-18 sm:w-20 sm:h-20 rounded-2xl object-cover border-3 border-[#C49A6C] shadow-md bg-stone-100"
             />
-            <span className="absolute -bottom-1 -right-1 p-1 bg-[#1B4332] text-white rounded-full">
+            <span className="absolute -bottom-1 -right-1 p-1 bg-[#1B3C2B] text-white rounded-full">
               <CheckCircle2 size={12} />
             </span>
           </div>
         </div>
 
         {/* Simple Match Highlights */}
-        <div className="p-3.5 bg-[#F8F9F4] rounded-2xl border border-stone-200 mb-6 text-left text-xs text-stone-700">
-          <p className="font-bold text-[#1B4332] mb-1.5 flex items-center gap-1.5">
+        <div className="p-3.5 bg-[#F7F2E7] rounded-2xl border border-stone-200 mb-6 text-left text-xs text-stone-700">
+          <p className="font-bold text-[#1B3C2B] mb-1.5 flex items-center gap-1.5">
             <UserCheck size={14} className="text-emerald-700" />
             <span>Connection Confirmed</span>
           </p>
@@ -153,7 +153,7 @@ export const MatchModal: React.FC = () => {
           <button
             id="start-chat-from-match-btn"
             onClick={handleStartChat}
-            className="w-full py-3.5 px-4 rounded-xl bg-[#1B4332] hover:bg-[#153427] text-white font-bold text-sm shadow-md flex items-center justify-center gap-2 transition-transform active:scale-98"
+            className="w-full py-3.5 px-4 rounded-xl bg-[#1B3C2B] hover:bg-[#142E21] text-white font-bold text-sm shadow-md flex items-center justify-center gap-2 transition-transform active:scale-98"
           >
             <MessageSquare size={18} />
             <span>Start Chat</span>
@@ -162,7 +162,7 @@ export const MatchModal: React.FC = () => {
           <button
             id="view-profile-from-match-btn"
             onClick={handleViewProfile}
-            className="w-full py-3 px-4 rounded-xl bg-white hover:bg-stone-100 text-[#1B4332] font-bold text-sm flex items-center justify-center gap-2 transition-colors border border-stone-300 shadow-xs"
+            className="w-full py-3 px-4 rounded-xl bg-white hover:bg-stone-100 text-[#1B3C2B] font-bold text-sm flex items-center justify-center gap-2 transition-colors border border-stone-300 shadow-xs"
           >
             <span>View Profile</span>
             <ArrowRight size={16} />

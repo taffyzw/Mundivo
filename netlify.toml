@@ -2,6 +2,14 @@
   command = "npm run build"
   publish = "dist/web"
 
+# Legacy Android download path. The canonical, permanent URL is
+# /downloads/mundivo.apk; old bookmarks must never serve a stale copy.
+[[redirects]]
+  from = "/downloads/mundivo-android.apk"
+  to = "/downloads/mundivo.apk"
+  status = 301
+  force = true
+
 # Keep the Farm AI API rewrite ahead of the SPA fallback. The Express server in
 # server.ts is not deployed by Netlify; this path maps to the bundled function.
 [[redirects]]

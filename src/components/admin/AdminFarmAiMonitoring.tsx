@@ -62,25 +62,25 @@ export const AdminFarmAiMonitoring: React.FC = () => {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
         <div>
           <h2 className="text-xl font-bold text-slate-900 flex items-center gap-2">
-            <Bot className="w-5 h-5 text-purple-600" />
-            Farm AI & Agronomy Assistant Intelligence
+            <Bot className="w-5 h-5 text-[#476A43]" />
+            Mundi Intelligence & Agronomy Monitoring
           </h2>
           <p className="text-xs text-slate-500 mt-1">
-            Review recorded Farm AI activity and inspect sample agronomy interactions. The query stream below is illustrative demo data, not a live production log.
+            Review recorded Mundi activity and inspect sample agronomy interactions. The query stream below is illustrative demo data, not a live production log.
           </p>
         </div>
 
         <div className="flex items-center gap-2">
           <button
-            onClick={() => showToast('No server-side Farm AI cache is connected in this deployment.', 'info')}
+            onClick={() => showToast('No server-side Mundi cache is connected in this deployment.', 'info')}
             className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs rounded-xl transition-colors flex items-center gap-1.5"
           >
             <RefreshCw className="w-3.5 h-3.5" />
             Flush Cache
           </button>
-          <span className="text-xs font-bold px-3 py-1.5 rounded-xl bg-purple-50 text-purple-700 border border-purple-200 flex items-center gap-1">
+          <span className="text-xs font-bold px-3 py-1.5 rounded-xl bg-[#EFEADF] text-[#1B3C2B] border border-[#6F8B5E]/40 flex items-center gap-1">
             <Sparkles className="w-3.5 h-3.5" />
-            Gemini Flash Agronomy Active
+            Mundi Engine Active
           </span>
         </div>
       </div>
@@ -90,7 +90,7 @@ export const AdminFarmAiMonitoring: React.FC = () => {
         <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">Total AI Inferences</span>
-            <div className="w-8 h-8 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center">
+            <div className="w-8 h-8 rounded-xl bg-emerald-50 text-[#476A43] flex items-center justify-center">
               <Cpu className="w-4 h-4" />
             </div>
           </div>
@@ -143,7 +143,7 @@ export const AdminFarmAiMonitoring: React.FC = () => {
               <span className="font-bold text-slate-800 text-xs block truncate">{topic.topic}</span>
               <div className="flex items-center justify-between text-[11px] text-slate-500">
                 <span>{topic.count} Queries</span>
-                <span className="text-purple-700 font-bold">{topic.percentage}%</span>
+                <span className="text-[#476A43] font-bold">{topic.percentage}%</span>
               </div>
             </div>
           ))}
@@ -161,7 +161,7 @@ export const AdminFarmAiMonitoring: React.FC = () => {
               value={searchQuery}
               onChange={e => setSearchQuery(e.target.value)}
               placeholder="Search user query or topic..."
-              className="w-full pl-10 pr-4 py-1.5 text-xs rounded-xl border border-slate-200 bg-slate-50 focus:outline-none focus:ring-2 focus:ring-purple-500"
+              className="w-full pl-10 pr-4 py-1.5 text-xs rounded-xl border border-slate-200 bg-slate-50 focus:outline-none focus:ring-2 focus:ring-[#6F8B5E]"
             />
           </div>
         </div>
@@ -188,7 +188,7 @@ export const AdminFarmAiMonitoring: React.FC = () => {
               <p className="text-xs font-semibold text-slate-800 bg-slate-50 p-3 rounded-xl border border-slate-100">
                 🌾 Q: {item.question}
               </p>
-              <p className="text-xs text-slate-600 pl-3 border-l-2 border-purple-400 leading-relaxed">
+              <p className="text-xs text-slate-600 pl-3 border-l-2 border-[#6F8B5E] leading-relaxed">
                 🤖 AI: {item.answer}
               </p>
             </div>

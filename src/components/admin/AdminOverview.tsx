@@ -56,7 +56,7 @@ export const AdminOverview: React.FC<AdminOverviewProps> = ({ onNavigateSection 
   return (
     <div className="space-y-6">
       {/* Top Banner / System Status */}
-      <div className="bg-gradient-to-r from-slate-900 via-slate-800 to-emerald-950 text-white rounded-3xl p-6 shadow-xl border border-slate-800 relative overflow-hidden">
+      <div className="relative overflow-hidden rounded-[var(--radius-card)] border border-white/10 bg-[var(--sidebar)] p-6 text-white shadow-xl">
         <div className="absolute right-0 top-0 w-96 h-96 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none -mr-20 -mt-20" />
         <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
@@ -149,20 +149,20 @@ export const AdminOverview: React.FC<AdminOverviewProps> = ({ onNavigateSection 
           </div>
         </div>
 
-        {/* Farm AI Health */}
+        {/* Mundi Health */}
         <div 
           onClick={() => onNavigateSection('ai')}
           className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm hover:shadow-md transition-all cursor-pointer group"
         >
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Farm AI Queries</span>
-            <div className="w-9 h-9 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center group-hover:scale-110 transition-transform">
+            <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Mundi Queries</span>
+            <div className="w-9 h-9 rounded-xl bg-emerald-50 text-[#476A43] flex items-center justify-center group-hover:scale-110 transition-transform">
               <Bot className="w-5 h-5" />
             </div>
           </div>
           <div className="mt-3 flex items-baseline gap-2">
-            <span className="text-2xl font-black text-purple-900">{farmAiMetrics.totalQueries.toLocaleString()}</span>
-            <span className="text-xs text-purple-700 font-semibold">{farmAiMetrics.uptimePercent}% uptime</span>
+            <span className="text-2xl font-black text-[#1B3C2B]">{farmAiMetrics.totalQueries.toLocaleString()}</span>
+            <span className="text-xs text-[#476A43] font-semibold">{farmAiMetrics.uptimePercent}% uptime</span>
           </div>
           <div className="mt-2 text-xs text-slate-500">
             <span>Top topic: Fertilizer Top-Dressing & Armyworm</span>
@@ -325,12 +325,12 @@ export const AdminOverview: React.FC<AdminOverviewProps> = ({ onNavigateSection 
 
               <button
                 onClick={() => onNavigateSection('analytics')}
-                className="p-4 rounded-xl bg-slate-50 hover:bg-purple-50 border border-slate-100 hover:border-purple-200 transition-all text-left group"
+                className="p-4 rounded-xl bg-slate-50 hover:bg-[#EFEADF] border border-slate-100 hover:border-[#6F8B5E]/40 transition-all text-left group"
               >
-                <div className="w-8 h-8 rounded-lg bg-purple-100 text-purple-700 flex items-center justify-center mb-2">
+                <div className="w-8 h-8 rounded-lg bg-[#EFEADF] text-[#476A43] flex items-center justify-center mb-2">
                   📊
                 </div>
-                <h4 className="text-sm font-bold text-slate-800 group-hover:text-purple-800">Deep Analytics</h4>
+                <h4 className="text-sm font-bold text-slate-800 group-hover:text-[#1B3C2B]">Deep Analytics</h4>
                 <p className="text-xs text-slate-500 mt-0.5">Growth & Pledges</p>
               </button>
 

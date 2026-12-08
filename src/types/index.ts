@@ -29,6 +29,8 @@ export interface User {
   matchCount?: number;
   marketplaceListingsCount?: number;
   investmentsCount?: number;
+  /** Set to true for clearly-identified demo/testing accounts. */
+  demoData?: boolean;
 }
 
 export interface FarmerDocument {

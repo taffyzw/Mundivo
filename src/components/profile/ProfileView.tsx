@@ -22,6 +22,7 @@ import { supabase } from '../../lib/supabase';
 import { UserRole } from '../../types';
 import { VerificationBadge } from '../common/VerificationBadge';
 import { FarmerDocumentsPanel } from '../dashboard/FarmerDocumentsPanel';
+import { AppearanceSettings } from '../settings/AppearanceSettings';
 
 export const ProfileView: React.FC = () => {
   const {
@@ -125,16 +126,16 @@ export const ProfileView: React.FC = () => {
           <img
             src={currentUser.avatar}
             alt={currentUser.name}
-            className="w-20 h-20 sm:w-22 sm:h-22 rounded-2xl object-cover border-2 border-[#1B4332] shadow-xs"
+            className="w-20 h-20 sm:w-22 sm:h-22 rounded-2xl object-cover border-2 border-[#1B3C2B] shadow-xs"
           />
-          <span className="absolute -bottom-1 -right-1 p-1 bg-[#1B4332] text-[#E9EDC9] rounded-full">
+          <span className="absolute -bottom-1 -right-1 p-1 bg-[#1B3C2B] text-[#E5E0CE] rounded-full">
             <CheckCircle2 size={14} />
           </span>
         </div>
 
         <div className="flex-1 text-center sm:text-left space-y-1.5 min-w-0">
           <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
-            <h1 className="text-xl sm:text-2xl font-black text-[#1B4332] truncate">{currentUser.name}</h1>
+            <h1 className="text-xl sm:text-2xl font-black text-[#1B3C2B] truncate">{currentUser.name}</h1>
             {currentUser.verificationStatus === 'verified' || currentUser.verified ? (
               <VerificationBadge
                 type={currentUser.role === 'farmer' ? 'verified_farmer' : 'verified_investor'}
@@ -149,7 +150,7 @@ export const ProfileView: React.FC = () => {
           <p className="text-xs sm:text-sm text-stone-600 font-medium line-clamp-2">{currentUser.bio}</p>
           <div className="flex flex-wrap items-center justify-center sm:justify-start gap-3.5 text-xs text-stone-500 font-medium pt-1">
             <span className="flex items-center gap-1">
-              <MapPin size={13} className="text-[#81B29A]" />
+              <MapPin size={13} className="text-[#6F8B5E]" />
               <span>{locationLabel}</span>
             </span>
             <span className="flex items-center gap-1">
@@ -184,9 +185,9 @@ export const ProfileView: React.FC = () => {
             else if (currentRole === 'buyer') setActiveTab('buyer-dashboard');
             else setActiveTab('admin');
           }}
-          className="p-3.5 sm:p-4 rounded-2xl bg-white border border-stone-200 hover:border-[#1B4332] shadow-2xs hover:shadow-md transition-all text-left space-y-2 group"
+          className="p-3.5 sm:p-4 rounded-2xl bg-white border border-stone-200 hover:border-[#1B3C2B] shadow-2xs hover:shadow-md transition-all text-left space-y-2 group"
         >
-          <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-emerald-50 text-[#1B4332] flex items-center justify-center group-hover:scale-105 transition-transform">
+          <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-emerald-50 text-[#1B3C2B] flex items-center justify-center group-hover:scale-105 transition-transform">
             <LayoutDashboard size={17} />
           </div>
           <div>
@@ -200,7 +201,7 @@ export const ProfileView: React.FC = () => {
         {/* Matches Shortcut */}
         <button
           onClick={() => setActiveTab('matches')}
-          className="p-3.5 sm:p-4 rounded-2xl bg-white border border-stone-200 hover:border-[#1B4332] shadow-2xs hover:shadow-md transition-all text-left space-y-2 group relative"
+          className="p-3.5 sm:p-4 rounded-2xl bg-white border border-stone-200 hover:border-[#1B3C2B] shadow-2xs hover:shadow-md transition-all text-left space-y-2 group relative"
         >
           <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center group-hover:scale-105 transition-transform">
             <Heart size={17} className="fill-rose-500 text-rose-500" />
@@ -221,7 +222,7 @@ export const ProfileView: React.FC = () => {
         {/* Messages Shortcut */}
         <button
           onClick={() => setActiveTab('messages')}
-          className="p-3.5 sm:p-4 rounded-2xl bg-white border border-stone-200 hover:border-[#1B4332] shadow-2xs hover:shadow-md transition-all text-left space-y-2 group relative"
+          className="p-3.5 sm:p-4 rounded-2xl bg-white border border-stone-200 hover:border-[#1B3C2B] shadow-2xs hover:shadow-md transition-all text-left space-y-2 group relative"
         >
           <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-blue-50 text-blue-700 flex items-center justify-center group-hover:scale-105 transition-transform">
             <MessageSquare size={17} />
@@ -242,7 +243,7 @@ export const ProfileView: React.FC = () => {
         {/* Notifications Shortcut */}
         <button
           onClick={() => setActiveSubSection(activeSubSection === 'notifications' ? 'overview' : 'notifications')}
-          className="p-3.5 sm:p-4 rounded-2xl bg-white border border-stone-200 hover:border-[#1B4332] shadow-2xs hover:shadow-md transition-all text-left space-y-2 group relative"
+          className="p-3.5 sm:p-4 rounded-2xl bg-white border border-stone-200 hover:border-[#1B3C2B] shadow-2xs hover:shadow-md transition-all text-left space-y-2 group relative"
         >
           <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-amber-50 text-amber-700 flex items-center justify-center group-hover:scale-105 transition-transform">
             <Bell size={17} />
@@ -251,7 +252,7 @@ export const ProfileView: React.FC = () => {
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold text-stone-900 block">Notifications</span>
               {unreadNotificationsCount > 0 && (
-                <span className="text-[10px] bg-[#E07A5F] text-white font-bold px-1.5 py-0.2 rounded-full">
+                <span className="text-[10px] bg-[#B65C45] text-white font-bold px-1.5 py-0.2 rounded-full">
                   {unreadNotificationsCount}
                 </span>
               )}
@@ -263,9 +264,9 @@ export const ProfileView: React.FC = () => {
         {/* Land Verification Shortcut */}
         <button
           onClick={() => setActiveSubSection(activeSubSection === 'verification' ? 'overview' : 'verification')}
-          className="p-3.5 sm:p-4 rounded-2xl bg-white border border-stone-200 hover:border-[#1B4332] shadow-2xs hover:shadow-md transition-all text-left space-y-2 group"
+          className="p-3.5 sm:p-4 rounded-2xl bg-white border border-stone-200 hover:border-[#1B3C2B] shadow-2xs hover:shadow-md transition-all text-left space-y-2 group"
         >
-          <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-purple-50 text-purple-700 flex items-center justify-center group-hover:scale-105 transition-transform">
+          <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-[#EFEADF] text-[#476A43] flex items-center justify-center group-hover:scale-105 transition-transform">
             <FileText size={17} />
           </div>
           <div>
@@ -275,18 +276,20 @@ export const ProfileView: React.FC = () => {
         </button>
       </div>
 
+      <AppearanceSettings />
+
       {/* 3. Authorized workspace summary */}
-      <div className="p-5 sm:p-6 rounded-3xl bg-[#1B4332] text-white shadow-md space-y-3">
+      <div className="p-5 sm:p-6 rounded-3xl bg-[#1B3C2B] text-white shadow-md space-y-3">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <Sparkles size={16} className="text-[#D4A373]" />
-            <h3 className="text-sm font-bold text-[#E9EDC9]">Authorized Workspace</h3>
+            <Sparkles size={16} className="text-[#C49A6C]" />
+            <h3 className="text-sm font-bold text-[#E5E0CE]">Authorized Workspace</h3>
           </div>
           <span className="text-[11px] text-stone-300 font-semibold">
             Active: <strong className="text-white capitalize">{currentRole}</strong>
           </span>
         </div>
-        <p className="text-xs text-[#F1F3EC]/80">
+        <p className="text-xs text-[#EFEADF]/80">
           A signed-in session stays in the role assigned to its account. Sign in with a different account to use another workspace.
         </p>
 
@@ -302,7 +305,7 @@ export const ProfileView: React.FC = () => {
               onClick={() => switchUserRole(item.role as UserRole)}
               className={`p-3 rounded-2xl border text-left transition-all ${
                 currentRole === item.role
-                  ? 'border-[#E9EDC9] bg-white/20 ring-2 ring-[#E9EDC9] text-white'
+                  ? 'border-[#E5E0CE] bg-white/20 ring-2 ring-[#E5E0CE] text-white'
                   : 'border-white/10 bg-white/5 text-stone-300 hover:bg-white/10'
               }`}
             >
@@ -316,7 +319,7 @@ export const ProfileView: React.FC = () => {
           <div className="pt-2 flex justify-end">
             <button
               onClick={() => setActiveTab('admin')}
-              className="px-4 py-2 rounded-xl bg-white text-[#1B4332] font-bold text-xs hover:bg-[#F1F3EC] transition-colors flex items-center gap-1.5 shadow-sm"
+              className="px-4 py-2 rounded-xl bg-white text-[#1B3C2B] font-bold text-xs hover:bg-[#EFEADF] transition-colors flex items-center gap-1.5 shadow-sm"
             >
               <Shield size={14} className="text-emerald-700" />
               Open Super Admin Operations Console
@@ -345,7 +348,7 @@ export const ProfileView: React.FC = () => {
                   if (notif.linkTab) setActiveTab(notif.linkTab);
                 }}
                 className={`py-3 px-2 rounded-xl cursor-pointer hover:bg-stone-50 transition-colors ${
-                  !notif.read ? 'bg-[#F1F3EC]/70' : ''
+                  !notif.read ? 'bg-[#EFEADF]/70' : ''
                 }`}
               >
                 <div className="flex items-center justify-between text-xs mb-1">
@@ -365,7 +368,7 @@ export const ProfileView: React.FC = () => {
         ) : (
           <div className="p-6 rounded-3xl bg-white border border-stone-200 shadow-sm space-y-3 animate-in fade-in duration-150">
             <h3 className="font-bold text-stone-900 text-sm flex items-center gap-2">
-              <FileText size={16} className="text-purple-600" />
+              <FileText size={16} className="text-[#476A43]" />
               KYC & Verification
             </h3>
             <p className="text-xs text-stone-600 leading-relaxed">
@@ -390,7 +393,7 @@ export const ProfileView: React.FC = () => {
                 type="text"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                className="w-full p-2.5 rounded-xl border border-stone-200 bg-stone-50 text-xs text-stone-800 focus:outline-none focus:ring-2 focus:ring-[#1B4332]"
+                className="w-full p-2.5 rounded-xl border border-stone-200 bg-stone-50 text-xs text-stone-800 focus:outline-none focus:ring-2 focus:ring-[#1B3C2B]"
               />
             </div>
             <div className="space-y-1">
@@ -399,7 +402,7 @@ export const ProfileView: React.FC = () => {
                 type="text"
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
-                className="w-full p-2.5 rounded-xl border border-stone-200 bg-stone-50 text-xs text-stone-800 focus:outline-none focus:ring-2 focus:ring-[#1B4332]"
+                className="w-full p-2.5 rounded-xl border border-stone-200 bg-stone-50 text-xs text-stone-800 focus:outline-none focus:ring-2 focus:ring-[#1B3C2B]"
               />
             </div>
             <div className="space-y-1 sm:col-span-2">
@@ -408,7 +411,7 @@ export const ProfileView: React.FC = () => {
                 type="text"
                 value={city}
                 onChange={(e) => setCity(e.target.value)}
-                className="w-full p-2.5 rounded-xl border border-stone-200 bg-stone-50 text-xs text-stone-800 focus:outline-none focus:ring-2 focus:ring-[#1B4332]"
+                className="w-full p-2.5 rounded-xl border border-stone-200 bg-stone-50 text-xs text-stone-800 focus:outline-none focus:ring-2 focus:ring-[#1B3C2B]"
               />
             </div>
             <div className="space-y-1 sm:col-span-2">
@@ -417,7 +420,7 @@ export const ProfileView: React.FC = () => {
                 rows={2}
                 value={bio}
                 onChange={(e) => setBio(e.target.value)}
-                className="w-full p-2.5 rounded-xl border border-stone-200 bg-stone-50 text-xs text-stone-800 focus:outline-none focus:ring-2 focus:ring-[#1B4332] resize-none"
+                className="w-full p-2.5 rounded-xl border border-stone-200 bg-stone-50 text-xs text-stone-800 focus:outline-none focus:ring-2 focus:ring-[#1B3C2B] resize-none"
               />
             </div>
           </div>
@@ -440,7 +443,7 @@ export const ProfileView: React.FC = () => {
             <button
               type="submit"
               disabled={isSavingProfile}
-              className="px-5 py-2 rounded-xl bg-[#1B4332] text-white font-bold text-xs hover:bg-[#153427] transition-colors disabled:cursor-not-allowed disabled:opacity-60"
+              className="px-5 py-2 rounded-xl bg-[#1B3C2B] text-white font-bold text-xs hover:bg-[#142E21] transition-colors disabled:cursor-not-allowed disabled:opacity-60"
             >
               {isSavingProfile ? 'Saving…' : 'Save Changes'}
             </button>

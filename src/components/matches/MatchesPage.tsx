@@ -85,11 +85,11 @@ export const MatchesPage: React.FC = () => {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-stone-200 pb-5">
         <div>
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#E9EDC9] text-[#1B4332] text-xs font-bold uppercase tracking-wider mb-2 border border-[#81B29A]/40">
-            <Sparkles size={13} className="text-[#D4A373] fill-[#D4A373]" />
+          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#E5E0CE] text-[#1B3C2B] text-xs font-bold uppercase tracking-wider mb-2 border border-[#6F8B5E]/40">
+            <Sparkles size={13} className="text-[#C49A6C] fill-[#C49A6C]" />
             <span>Mutual Connections</span>
           </div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-[#1B4332] tracking-tight">
+          <h1 className="text-2xl sm:text-3xl font-extrabold text-[#1B3C2B] tracking-tight">
             Your Matches
           </h1>
           <p className="text-sm text-stone-600 font-medium mt-0.5">
@@ -103,7 +103,7 @@ export const MatchesPage: React.FC = () => {
         <button
           id="back-to-swipe-btn"
           onClick={() => setActiveTab('discover')}
-          className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#1B4332] hover:bg-[#153427] text-white font-bold text-sm shadow-xs transition-transform active:scale-98 self-start sm:self-auto"
+          className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#1B3C2B] hover:bg-[#142E21] text-white font-bold text-sm shadow-xs transition-transform active:scale-98 self-start sm:self-auto"
         >
           <Heart size={16} className="fill-white" />
           <span>Keep Discovering</span>
@@ -120,7 +120,7 @@ export const MatchesPage: React.FC = () => {
             placeholder="Search matches by name or farm..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full pl-10 pr-4 py-2.5 bg-white border border-stone-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#1B4332]/20 font-medium placeholder:text-stone-400"
+            className="w-full pl-10 pr-4 py-2.5 bg-white border border-stone-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#1B3C2B]/20 font-medium placeholder:text-stone-400"
           />
         </div>
       )}
@@ -145,19 +145,19 @@ export const MatchesPage: React.FC = () => {
                     <img
                       src={displayAvatar}
                       alt={displayName}
-                      className="w-14 h-14 rounded-2xl object-cover border-2 border-[#1B4332]/20 bg-stone-100"
+                      className="w-14 h-14 rounded-2xl object-cover border-2 border-[#1B3C2B]/20 bg-stone-100"
                     />
-                    <span className="absolute -bottom-1 -right-1 p-0.5 bg-[#1B4332] text-white rounded-full">
+                    <span className="absolute -bottom-1 -right-1 p-0.5 bg-[#1B3C2B] text-white rounded-full">
                       <ShieldCheck size={12} />
                     </span>
                   </div>
 
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center justify-between gap-1">
-                      <h3 className="text-base font-bold text-[#1B4332] truncate">
+                      <h3 className="text-base font-bold text-[#1B3C2B] truncate">
                         {displayName}
                       </h3>
-                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#E9EDC9] text-[#1B4332]">
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#E5E0CE] text-[#1B3C2B]">
                         🎉 Matched
                       </span>
                     </div>
@@ -177,7 +177,7 @@ export const MatchesPage: React.FC = () => {
 
                 {/* Match Message Snippet */}
                 {match.lastMessageSnippet && (
-                  <div className="mt-3 p-2.5 bg-[#F8F9F4] rounded-xl border border-stone-200/80 text-xs text-stone-600 italic line-clamp-1">
+                  <div className="mt-3 p-2.5 bg-[#F7F2E7] rounded-xl border border-stone-200/80 text-xs text-stone-600 italic line-clamp-1">
                     "{match.lastMessageSnippet}"
                   </div>
                 )}
@@ -187,7 +187,7 @@ export const MatchesPage: React.FC = () => {
                   <button
                     id={`chat-btn-${match.id}`}
                     onClick={() => handleStartChat(match)}
-                    className="flex-1 py-2.5 px-3 rounded-xl bg-[#1B4332] hover:bg-[#153427] text-white font-bold text-xs shadow-xs flex items-center justify-center gap-1.5 transition-transform active:scale-98"
+                    className="flex-1 py-2.5 px-3 rounded-xl bg-[#1B3C2B] hover:bg-[#142E21] text-white font-bold text-xs shadow-xs flex items-center justify-center gap-1.5 transition-transform active:scale-98"
                   >
                     <MessageSquare size={15} />
                     <span>Start Chat</span>
@@ -212,12 +212,12 @@ export const MatchesPage: React.FC = () => {
           id="no-matches-container"
           className="bg-white rounded-3xl border border-stone-200 p-8 sm:p-12 text-center space-y-4 shadow-xs"
         >
-          <div className="w-16 h-16 rounded-full bg-[#E9EDC9] text-[#1B4332] flex items-center justify-center mx-auto shadow-inner">
-            <Heart size={28} className="fill-[#1B4332]" />
+          <div className="w-16 h-16 rounded-full bg-[#E5E0CE] text-[#1B3C2B] flex items-center justify-center mx-auto shadow-inner">
+            <Heart size={28} className="fill-[#1B3C2B]" />
           </div>
 
           <div className="space-y-1.5 max-w-sm mx-auto">
-            <h2 className="text-xl font-bold text-[#1B4332]">No Matches Yet</h2>
+            <h2 className="text-xl font-bold text-[#1B3C2B]">No Matches Yet</h2>
             <p className="text-xs text-stone-500 font-medium leading-relaxed">
               {currentRole === 'farmer'
                 ? 'Swipe right on investors in the Discover deck to find partners who match your farm goals!'
@@ -232,7 +232,7 @@ export const MatchesPage: React.FC = () => {
               else resetSwipes();
               setActiveTab('discover');
             }}
-            className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-[#1B4332] hover:bg-[#153427] text-white font-bold text-sm shadow-md transition-transform active:scale-95"
+            className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-[#1B3C2B] hover:bg-[#142E21] text-white font-bold text-sm shadow-md transition-transform active:scale-95"
           >
             <Heart size={16} className="fill-white" />
             <span>Start Swiping ❤️</span>

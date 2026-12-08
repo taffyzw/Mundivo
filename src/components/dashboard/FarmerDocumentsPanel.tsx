@@ -206,8 +206,8 @@ export const FarmerDocumentsPanel: React.FC = () => {
     <section className="rounded-[28px] border border-stone-200 bg-white p-5 sm:p-6 shadow-md space-y-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h3 className="text-lg font-black text-[#1B4332] flex items-center gap-2">
-            <ShieldCheck size={19} className="text-[#81B29A]" />
+          <h3 className="text-lg font-black text-[#1B3C2B] flex items-center gap-2">
+            <ShieldCheck size={19} className="text-[#6F8B5E]" />
             Verification Documents
           </h3>
           <p className="mt-1 text-xs text-stone-500 font-medium">
@@ -232,14 +232,14 @@ export const FarmerDocumentsPanel: React.FC = () => {
           <button
             type="button"
             onClick={() => void refreshFarmerDocuments()}
-            className="mt-3 rounded-lg bg-[#1B4332] px-3 py-2 text-xs font-bold text-white"
+            className="mt-3 rounded-lg bg-[#1B3C2B] px-3 py-2 text-xs font-bold text-white"
           >
             Retry document lookup
           </button>
         </div>
       )}
 
-      <form onSubmit={(event) => void handleUpload(event)} className="rounded-[22px] border border-stone-200 bg-[#F8F9F4] p-4 space-y-3">
+      <form onSubmit={(event) => void handleUpload(event)} className="rounded-[22px] border border-stone-200 bg-[#F7F2E7] p-4 space-y-3">
         <div className="grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)_auto] gap-3 md:items-end">
           <label className="space-y-1 text-xs font-bold text-stone-700">
             <span>Document type</span>
@@ -247,7 +247,7 @@ export const FarmerDocumentsPanel: React.FC = () => {
               value={documentType}
               onChange={(event) => setDocumentType(event.target.value)}
               disabled={isUploading}
-              className="w-full rounded-xl border border-stone-300 bg-white px-3 py-2.5 text-xs font-semibold text-stone-800 outline-none focus:border-[#1B4332]"
+              className="w-full rounded-xl border border-stone-300 bg-white px-3 py-2.5 text-xs font-semibold text-stone-800 outline-none focus:border-[#1B3C2B]"
             >
               {FARMER_DOCUMENT_TYPES.map((type) => (
                 <option key={type} value={type}>{type}</option>
@@ -263,14 +263,14 @@ export const FarmerDocumentsPanel: React.FC = () => {
               accept={FARMER_DOCUMENT_ACCEPT}
               disabled={isUploading}
               onChange={(event) => handleFileSelection(event.target.files?.[0])}
-              className="block w-full rounded-xl border border-stone-300 bg-white px-3 py-2 text-xs font-semibold text-stone-700 file:mr-3 file:rounded-lg file:border-0 file:bg-[#E9EDC9] file:px-3 file:py-1.5 file:text-xs file:font-bold file:text-[#1B4332]"
+              className="block w-full rounded-xl border border-stone-300 bg-white px-3 py-2 text-xs font-semibold text-stone-700 file:mr-3 file:rounded-lg file:border-0 file:bg-[#E5E0CE] file:px-3 file:py-1.5 file:text-xs file:font-bold file:text-[#1B3C2B]"
             />
           </label>
 
           <button
             type="submit"
             disabled={!selectedFile || isUploading}
-            className="inline-flex h-[38px] items-center justify-center gap-2 rounded-xl bg-[#1B4332] px-4 text-xs font-black text-white shadow-sm disabled:cursor-not-allowed disabled:opacity-50"
+            className="inline-flex h-[38px] items-center justify-center gap-2 rounded-xl bg-[#1B3C2B] px-4 text-xs font-black text-white shadow-sm disabled:cursor-not-allowed disabled:opacity-50"
           >
             {isUploading ? <Loader2 size={14} className="animate-spin" /> : <Upload size={14} />}
             {isUploading ? 'Uploading…' : 'Upload'}
@@ -281,7 +281,7 @@ export const FarmerDocumentsPanel: React.FC = () => {
           Uploading does not verify a document; Mundivo review is still required.
         </p>
         {selectedFile && (
-          <p className="text-[11px] text-[#1B4332] font-bold">
+          <p className="text-[11px] text-[#1B3C2B] font-bold">
             Selected: {selectedFile.name} ({formatFarmerDocumentSize(selectedFile.size)})
           </p>
         )}
@@ -299,7 +299,7 @@ export const FarmerDocumentsPanel: React.FC = () => {
 
       <div className="space-y-3">
         <div className="flex items-center justify-between">
-          <h4 className="text-sm font-black text-[#2D312E]">Your uploaded documents</h4>
+          <h4 className="text-sm font-black text-[#26332A]">Your uploaded documents</h4>
           <span className="text-[11px] font-bold text-stone-500">
             {documents.length} file{documents.length === 1 ? '' : 's'}
           </span>
@@ -329,8 +329,8 @@ export const FarmerDocumentsPanel: React.FC = () => {
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2">
-                        <FileText size={15} className="shrink-0 text-[#1B4332]" />
-                        <p className="truncate text-xs font-black text-[#2D312E]">{document.name}</p>
+                        <FileText size={15} className="shrink-0 text-[#1B3C2B]" />
+                        <p className="truncate text-xs font-black text-[#26332A]">{document.name}</p>
                       </div>
                       <p className="mt-1 text-[11px] font-medium text-stone-500">
                         {document.type}
@@ -371,7 +371,7 @@ export const FarmerDocumentsPanel: React.FC = () => {
                           href={signedUrl}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1.5 rounded-lg bg-[#E9EDC9] px-2.5 py-1.5 text-[11px] font-black text-[#1B4332]"
+                          className="inline-flex items-center gap-1.5 rounded-lg bg-[#E5E0CE] px-2.5 py-1.5 text-[11px] font-black text-[#1B3C2B]"
                         >
                           Open signed link
                         </a>

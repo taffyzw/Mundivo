@@ -91,7 +91,7 @@ export const AdminConfirmDialog: React.FC<AdminConfirmDialogProps> = ({
   const styles = getVariantStyles();
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-fadeIn">
+    <div className="ui-modal-overlay">
       <div className="bg-white rounded-2xl max-w-md w-full shadow-2xl border border-slate-200 overflow-hidden">
         {/* Header */}
         <div className={`p-5 flex items-start gap-4 ${styles.bg} border-b ${styles.border}`}>

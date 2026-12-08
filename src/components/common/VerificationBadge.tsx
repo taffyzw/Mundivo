@@ -31,10 +31,10 @@ export const VerificationBadge: React.FC<VerificationBadgeProps> = ({
       return (
         <span
           id="badge-verified-farmer"
-          className={`inline-flex items-center rounded-full bg-[#1B4332]/10 text-[#1B4332] border border-[#1B4332]/20 shadow-2xs ${sizeClasses[size]} ${className}`}
+          className={`inline-flex items-center rounded-full bg-[#1B3C2B]/10 text-[#1B3C2B] border border-[#1B3C2B]/20 shadow-2xs ${sizeClasses[size]} ${className}`}
           title="Verified Farmer: Identity and agricultural credentials inspected by Mundivo Compliance"
         >
-          <CheckCircle2 size={iconSizes[size]} className="text-[#1B4332] shrink-0" />
+          <CheckCircle2 size={iconSizes[size]} className="text-[#1B3C2B] shrink-0" />
           {showLabel && <span>Verified Farmer</span>}
         </span>
       );
@@ -42,7 +42,7 @@ export const VerificationBadge: React.FC<VerificationBadgeProps> = ({
       return (
         <span
           id="badge-verified-investor"
-          className={`inline-flex items-center rounded-full bg-[#D4A373]/15 text-[#8A5A2B] border border-[#D4A373]/30 shadow-2xs ${sizeClasses[size]} ${className}`}
+          className={`inline-flex items-center rounded-full bg-[#C49A6C]/15 text-[#8A5A2B] border border-[#C49A6C]/30 shadow-2xs ${sizeClasses[size]} ${className}`}
           title="Verified Investor: KYC and investor accreditation cleared"
         >
           <ShieldCheck size={iconSizes[size]} className="text-[#8A5A2B] shrink-0" />
@@ -53,10 +53,10 @@ export const VerificationBadge: React.FC<VerificationBadgeProps> = ({
       return (
         <span
           id="badge-verified-farm"
-          className={`inline-flex items-center rounded-full bg-[#81B29A]/15 text-[#1B4332] border border-[#81B29A]/30 shadow-2xs ${sizeClasses[size]} ${className}`}
+          className={`inline-flex items-center rounded-full bg-[#6F8B5E]/15 text-[#1B3C2B] border border-[#6F8B5E]/30 shadow-2xs ${sizeClasses[size]} ${className}`}
           title="Verified Farm: Land tenure (99-yr lease/title deed) and Agritex soil test verified"
         >
-          <Award size={iconSizes[size]} className="text-[#1B4332] shrink-0" />
+          <Award size={iconSizes[size]} className="text-[#1B3C2B] shrink-0" />
           {showLabel && <span>Verified Farm</span>}
         </span>
       );
@@ -64,10 +64,10 @@ export const VerificationBadge: React.FC<VerificationBadgeProps> = ({
       return (
         <span
           id="badge-verified-product"
-          className={`inline-flex items-center rounded-full bg-[#E07A5F]/10 text-[#C15438] border border-[#E07A5F]/20 shadow-2xs ${sizeClasses[size]} ${className}`}
+          className={`inline-flex items-center rounded-full bg-[#B65C45]/10 text-[#9E4D39] border border-[#B65C45]/20 shadow-2xs ${sizeClasses[size]} ${className}`}
           title="Verified Product: Sourced directly from a vetted producer"
         >
-          <BadgeCheck size={iconSizes[size]} className="text-[#C15438] shrink-0" />
+          <BadgeCheck size={iconSizes[size]} className="text-[#9E4D39] shrink-0" />
           {showLabel && <span>Verified Product</span>}
         </span>
       );
@@ -75,9 +75,9 @@ export const VerificationBadge: React.FC<VerificationBadgeProps> = ({
       return (
         <span
           id="badge-verified-general"
-          className={`inline-flex items-center rounded-full bg-[#1B4332]/10 text-[#1B4332] border border-[#1B4332]/20 ${sizeClasses[size]} ${className}`}
+          className={`inline-flex items-center rounded-full bg-[#1B3C2B]/10 text-[#1B3C2B] border border-[#1B3C2B]/20 ${sizeClasses[size]} ${className}`}
         >
-          <CheckCircle2 size={iconSizes[size]} className="text-[#1B4332] shrink-0" />
+          <CheckCircle2 size={iconSizes[size]} className="text-[#1B3C2B] shrink-0" />
           {showLabel && <span>Verified</span>}
         </span>
       );

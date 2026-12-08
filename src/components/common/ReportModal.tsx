@@ -18,14 +18,14 @@ export const ReportModal: React.FC = () => {
   return (
     <div
       id="report-modal-overlay"
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs"
+      className="ui-modal-overlay"
     >
       <div
         id="report-modal-content"
         className="w-full max-w-md bg-white rounded-[32px] shadow-2xl border border-gray-200 overflow-hidden animate-in fade-in zoom-in-95 duration-200"
       >
-        <div className="flex items-center justify-between px-6 py-5 border-b border-gray-200 bg-[#F8F9F4]">
-          <div className="flex items-center gap-2 text-[#E07A5F] font-black">
+        <div className="flex items-center justify-between px-6 py-5 border-b border-gray-200 bg-[#F7F2E7]">
+          <div className="flex items-center gap-2 text-[#B65C45] font-black">
             <Flag size={18} />
             <span>Report Content or Activity</span>
           </div>
@@ -39,8 +39,8 @@ export const ReportModal: React.FC = () => {
         </div>
 
         <form onSubmit={handleSubmit} className="p-6 space-y-4">
-          <div className="p-3.5 bg-[#F8F9F4] rounded-2xl border border-gray-200 text-xs sm:text-sm text-stone-700 font-medium">
-            Reporting: <span className="font-black text-[#1B4332]">{reportTarget.name}</span>{' '}
+          <div className="p-3.5 bg-[#F7F2E7] rounded-2xl border border-gray-200 text-xs sm:text-sm text-stone-700 font-medium">
+            Reporting: <span className="font-black text-[#1B3C2B]">{reportTarget.name}</span>{' '}
             <span className="text-stone-500 capitalize">({reportTarget.type})</span>
           </div>
 
@@ -52,7 +52,7 @@ export const ReportModal: React.FC = () => {
               id="report-reason-select"
               value={reason}
               onChange={(e) => setReason(e.target.value)}
-              className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 bg-white text-xs sm:text-sm font-bold text-stone-800 focus:outline-hidden focus:ring-2 focus:ring-[#1B4332]"
+              className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 bg-white text-xs sm:text-sm font-bold text-stone-800 focus:outline-hidden focus:ring-2 focus:ring-[#1B3C2B]"
             >
               <option value="Misleading Yields">Misleading Yields / Unrealistic Returns</option>
               <option value="Suspected Fraud">Suspected Fraud / Unverified Land</option>
@@ -72,7 +72,7 @@ export const ReportModal: React.FC = () => {
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder="Describe why this listing or user violates Mundivo safety standards..."
-              className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 bg-[#F8F9F4] text-xs sm:text-sm font-medium text-stone-800 focus:bg-white focus:outline-hidden focus:ring-2 focus:ring-[#1B4332] resize-none"
+              className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 bg-[#F7F2E7] text-xs sm:text-sm font-medium text-stone-800 focus:bg-white focus:outline-hidden focus:ring-2 focus:ring-[#1B3C2B] resize-none"
             />
           </div>
 
@@ -95,7 +95,7 @@ export const ReportModal: React.FC = () => {
             <button
               type="submit"
               id="submit-report-btn"
-              className="px-5 py-2.5 text-xs sm:text-sm font-black text-white bg-[#E07A5F] hover:bg-[#c9664e] rounded-xl shadow-xs transition-colors"
+              className="px-5 py-2.5 text-xs sm:text-sm font-black text-white bg-[#B65C45] hover:bg-[#9E4D39] rounded-xl shadow-xs transition-colors"
             >
               Submit Report
             </button>

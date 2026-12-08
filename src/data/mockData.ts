@@ -35,6 +35,7 @@ export const DEMO_USERS: User[] = [
     verificationStatus: 'verified',
     badges: ['verified_farmer', 'verified_farm'],
     joinedDate: '2024-03-12',
+    demoData: true,
   },
   {
     id: 'user_farmer_2',
@@ -49,6 +50,7 @@ export const DEMO_USERS: User[] = [
     verificationStatus: 'verified',
     badges: ['verified_farmer', 'verified_farm', 'verified_product'],
     joinedDate: '2024-05-18',
+    demoData: true,
   },
   {
     id: 'user_farmer_3',
@@ -63,6 +65,7 @@ export const DEMO_USERS: User[] = [
     verificationStatus: 'verified',
     badges: ['verified_farmer', 'verified_farm'],
     joinedDate: '2024-02-10',
+    demoData: true,
   },
   {
     id: 'user_farmer_4',
@@ -77,6 +80,7 @@ export const DEMO_USERS: User[] = [
     verificationStatus: 'verified',
     badges: ['verified_farmer', 'verified_farm', 'verified_product'],
     joinedDate: '2024-06-01',
+    demoData: true,
   },
   {
     id: 'user_farmer_5',
@@ -91,6 +95,7 @@ export const DEMO_USERS: User[] = [
     verificationStatus: 'pending',
     badges: ['verified_farmer'],
     joinedDate: '2024-08-14',
+    demoData: true,
   },
   {
     id: 'user_investor_1',
@@ -105,6 +110,7 @@ export const DEMO_USERS: User[] = [
     verificationStatus: 'verified',
     badges: ['verified_investor'],
     joinedDate: '2024-01-15',
+    demoData: true,
   },
   {
     id: 'user_investor_2',
@@ -119,6 +125,7 @@ export const DEMO_USERS: User[] = [
     verificationStatus: 'verified',
     badges: ['verified_investor'],
     joinedDate: '2024-04-10',
+    demoData: true,
   },
   {
     id: 'user_investor_3',
@@ -133,6 +140,7 @@ export const DEMO_USERS: User[] = [
     verificationStatus: 'verified',
     badges: ['verified_investor'],
     joinedDate: '2024-02-28',
+    demoData: true,
   },
   {
     id: 'user_buyer_1',
@@ -147,6 +155,7 @@ export const DEMO_USERS: User[] = [
     verificationStatus: 'verified',
     badges: ['verified_product'],
     joinedDate: '2024-03-05',
+    demoData: true,
   },
   {
     id: 'user_admin_1',
@@ -161,6 +170,7 @@ export const DEMO_USERS: User[] = [
     verificationStatus: 'verified',
     badges: ['verified_investor', 'verified_farmer'],
     joinedDate: '2023-11-01',
+    demoData: true,
   },
 ];
 

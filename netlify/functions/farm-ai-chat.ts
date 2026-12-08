@@ -53,15 +53,42 @@ Guidelines for your responses:
 5. Provide actionable advice for sustainable, climate-smart farming, soil health improvement, composting, and water conservation.
 6. When asked about farm budgets, pricing, or margins, provide realistic estimates in USD / regional currency with cost breakdown assumptions.`;
 
-const FALLBACK_REPLY = `### 🌾 Farm AI Notice
+const FALLBACK_REPLY = `### 🌾 Mundi Notice
 
-The live Farm AI service is unavailable right now. Here is standard agronomy guidance while you retry:
+The live Mundi service is unavailable right now. Here is standard agronomy guidance while you retry:
 
 1. Ensure continuous crop scouting for foliar pests (Fall armyworm, red spider mites).
 2. Verify soil moisture at 10-15cm root depth before fertilizer top-dressing.
 3. Consult your local Agritex officer or contact verified farmers in the Farm Market for certified inputs.`;
 
-export const handler = async (event: NetlifyHandlerEvent) => {
+const ALLOWED_NATIVE_ORIGINS = new Set([
+  'https://farnivo.netlify.app',
+  'https://mundivo.netlify.app',
+  // Capacitor Android (https scheme) and iOS (capacitor scheme).
+  'https://localhost',
+  'capacitor://localhost',
+  // Tauri desktop webview origins.
+  'tauri://localhost',
+  'http://tauri.localhost',
+  'https://tauri.localhost',
+  // Tauri development webview.
+  'http://localhost:3000',
+  'http://127.0.0.1:3000',
+]);
+
+function corsHeaders(event: NetlifyHandlerEvent): Record<string, string> {
+  const origin = event.headers?.origin || event.headers?.Origin || '';
+  if (!ALLOWED_NATIVE_ORIGINS.has(origin)) return {};
+  return {
+    'Access-Control-Allow-Origin': origin,
+    'Access-Control-Allow-Methods': 'POST, OPTIONS',
+    'Access-Control-Allow-Headers': 'Content-Type',
+    'Access-Control-Max-Age': '86400',
+    Vary: 'Origin',
+  };
+}
+
+const handleChat = async (event: NetlifyHandlerEvent) => {
   if (event.httpMethod !== 'POST') {
     return { statusCode: 405, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ error: 'Method not allowed.' }) };
   }
@@ -75,7 +102,7 @@ export const handler = async (event: NetlifyHandlerEvent) => {
     return {
       statusCode: 429,
       headers: { 'Content-Type': 'application/json', 'Retry-After': '60' },
-      body: JSON.stringify({ error: 'Too many Farm AI requests. Please wait a minute and try again.' }),
+      body: JSON.stringify({ error: 'Too many Mundi requests. Please wait a minute and try again.' }),
     };
   }
 
@@ -101,7 +128,7 @@ export const handler = async (event: NetlifyHandlerEvent) => {
   if (!apiKey || apiKey === 'MY_GEMINI_API_KEY' || apiKey.trim() === '' || apiKey === 'dummy-key') {
     // Not configured on this deployment yet: tell the client to use the
     // frontend fallback without exposing any configuration details.
-    return { statusCode: 503, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ error: 'Farm AI is not configured on this deployment yet.' }) };
+    return { statusCode: 503, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ error: 'Mundi is not configured on this deployment yet.' }) };
   }
 
   try {
@@ -153,4 +180,22 @@ export const handler = async (event: NetlifyHandlerEvent) => {
       body: JSON.stringify({ reply: FALLBACK_REPLY, source: 'fallback-agronomy-advisor' }),
     };
   }
+};
+
+export const handler = async (event: NetlifyHandlerEvent) => {
+  const cors = corsHeaders(event);
+
+  if (event.httpMethod === 'OPTIONS') {
+    return {
+      statusCode: 204,
+      headers: { ...cors, 'Content-Length': '0' },
+      body: '',
+    };
+  }
+
+  const response = await handleChat(event);
+  return {
+    ...response,
+    headers: { ...cors, ...response.headers },
+  };
 };

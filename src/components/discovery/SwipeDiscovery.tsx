@@ -18,6 +18,7 @@ import { useApp } from '../../context/AppContext';
 import { InvestmentOpportunity, InvestorCard } from '../../types';
 import { MatchesPage } from '../matches/MatchesPage';
 import { InvestorDetailModal } from './InvestorDetailModal';
+import { UserDiscovery } from './UserDiscovery';
 
 export const SwipeDiscovery: React.FC = () => {
   const {
@@ -38,18 +39,18 @@ export const SwipeDiscovery: React.FC = () => {
     switchUserRole,
   } = useApp();
 
-  const [activeSubTab, setActiveSubTab] = useState<'deck' | 'matches'>('deck');
+  const [activeSubTab, setActiveSubTab] = useState<'deck' | 'matches' | 'people'>('deck');
 
   if (activeSubTab === 'matches') {
     if (!isAuthenticated) {
       return (
         <div className="min-h-[60vh] grid place-items-center p-6">
-          <div className="max-w-md w-full rounded-3xl bg-white border border-stone-200 shadow-xl p-8 text-center space-y-4">
-            <div className="mx-auto grid place-items-center w-12 h-12 rounded-2xl bg-emerald-50 text-[#1B4332]"><Heart size={23} /></div>
-            <h1 className="text-xl font-black text-[#1B4332]">Sign in to see your matches</h1>
-            <p className="text-sm text-stone-600">Matches, conversations and notifications are private to the account that owns them.</p>
-            <button onClick={() => setIsAuthModalOpen(true)} className="w-full rounded-xl bg-[#1B4332] py-3 text-sm font-bold text-white">Sign in or create an account</button>
-            <button onClick={() => setActiveSubTab('deck')} className="text-xs font-bold text-stone-500">Keep browsing farms</button>
+          <div className="max-w-md w-full rounded-3xl bg-[var(--surface)] border border-[var(--border)] shadow-xl p-8 text-center space-y-4">
+            <div className="mx-auto grid place-items-center w-12 h-12 rounded-2xl bg-[var(--surface-muted)] text-[var(--heading)]"><Heart size={23} /></div>
+            <h1 className="text-xl font-black text-[var(--heading)]">Sign in to see your matches</h1>
+            <p className="text-sm text-[var(--text-muted)]">Matches, conversations and notifications are private to the account that owns them.</p>
+            <button onClick={() => setIsAuthModalOpen(true)} className="w-full rounded-xl bg-[var(--primary)] py-3 text-sm font-bold text-[var(--on-primary)]">Sign in or create an account</button>
+            <button onClick={() => setActiveSubTab('deck')} className="text-xs font-bold text-[var(--text-muted)]">Keep browsing farms</button>
           </div>
         </div>
       );
@@ -59,23 +60,30 @@ export const SwipeDiscovery: React.FC = () => {
       <div className="space-y-4">
         {/* Sub-tab Navigation */}
         <div className="flex items-center justify-center pt-2">
-          <div className="inline-flex p-1 bg-stone-200/70 rounded-2xl">
+          <div className="inline-flex p-1 bg-[var(--surface-muted)] border border-[var(--border-subtle)] rounded-2xl">
             <button
               id="subtab-discover-btn"
               onClick={() => setActiveSubTab('deck')}
-              className="px-5 py-2 rounded-xl text-xs font-bold text-stone-600 hover:text-stone-900 transition-all"
+              className="px-5 py-2 rounded-xl text-xs font-bold text-[var(--text-muted)] hover:text-[var(--text-strong)] transition-all"
             >
               ❤️ Discover
             </button>
             <button
               id="subtab-matches-btn"
               onClick={() => setActiveSubTab('matches')}
-              className="px-5 py-2 rounded-xl text-xs font-bold bg-white text-[#1B4332] shadow-xs transition-all flex items-center gap-1.5"
+              className="px-5 py-2 rounded-xl text-xs font-bold bg-[var(--surface)] text-[var(--heading)] border border-[var(--border)] shadow-xs transition-all flex items-center gap-1.5"
             >
               <span>Matches</span>
-              <span className="px-1.5 py-0.5 rounded-full bg-[#1B4332] text-white text-[10px] font-extrabold">
+              <span className="px-1.5 py-0.5 rounded-full bg-[var(--primary)] text-[var(--on-primary)] text-[10px] font-extrabold">
                 {matches.length}
               </span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveSubTab('people')}
+              className="px-5 py-2 rounded-xl text-xs font-bold text-[var(--text-muted)] hover:text-[var(--text-strong)] transition-all"
+            >
+              👥 People
             </button>
           </div>
         </div>
@@ -98,40 +106,85 @@ export const SwipeDiscovery: React.FC = () => {
 
   const hasMore = isFarmer ? hasMoreInvestors : hasMoreOpps;
 
+  if (activeSubTab === 'people') {
+    return (
+      <div className="space-y-4">
+        <div className="flex items-center justify-center pt-2">
+          <div className="inline-flex p-1 bg-[var(--surface-muted)] border border-[var(--border-subtle)] rounded-2xl">
+            <button
+              type="button"
+              onClick={() => setActiveSubTab('deck')}
+              className="px-5 py-2 rounded-xl text-xs font-bold text-[var(--text-muted)] hover:text-[var(--text-strong)] transition-all"
+            >
+              ❤️ Discover
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveSubTab('people')}
+              className="px-5 py-2 rounded-xl text-xs font-bold bg-[var(--surface)] text-[var(--heading)] border border-[var(--border)] shadow-xs transition-all"
+            >
+              👥 People
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveSubTab('matches')}
+              className="px-5 py-2 rounded-xl text-xs font-bold text-[var(--text-muted)] hover:text-[var(--text-strong)] transition-all flex items-center gap-1.5"
+            >
+              <span>Matches</span>
+              {matches.length > 0 && (
+                <span className="px-1.5 py-0.5 rounded-full bg-[var(--primary)] text-[var(--on-primary)] text-[10px] font-extrabold">
+                  {matches.length}
+                </span>
+              )}
+            </button>
+          </div>
+        </div>
+        <UserDiscovery />
+      </div>
+    );
+  }
+
   return (
-    <div id="swipe-discovery-container" className="flex flex-col items-center justify-center min-h-[calc(100vh-140px)] p-3 sm:p-6 max-w-md mx-auto w-full">
+    <div id="swipe-discovery-container" className="flex flex-col items-center justify-center min-h-[calc(100dvh-140px)] p-2 sm:p-6 max-w-md mx-auto w-full">
       {/* Top Header & Sub-tab Switcher */}
-      <div className="w-full flex flex-col items-center gap-3 mb-4 text-center">
+      <div className="w-full flex flex-col items-center gap-2 sm:gap-3 mb-3 sm:mb-4 text-center">
         {/* Toggle between Discover & Matches */}
-        <div className="inline-flex p-1 bg-stone-200/70 rounded-2xl">
+        <div className="inline-flex p-1 bg-[var(--surface-muted)] border border-[var(--border-subtle)] rounded-2xl">
           <button
             id="subtab-discover-active-btn"
             onClick={() => setActiveSubTab('deck')}
-            className="px-5 py-2 rounded-xl text-xs font-bold bg-white text-[#1B4332] shadow-xs transition-all"
+            className="px-5 py-2 rounded-xl text-xs font-bold bg-[var(--surface)] text-[var(--heading)] border border-[var(--border)] shadow-xs transition-all"
           >
             ❤️ Discover
           </button>
           <button
             id="subtab-matches-inactive-btn"
             onClick={() => setActiveSubTab('matches')}
-            className="px-5 py-2 rounded-xl text-xs font-bold text-stone-600 hover:text-stone-900 transition-all flex items-center gap-1.5"
+            className="px-5 py-2 rounded-xl text-xs font-bold text-[var(--text-muted)] hover:text-[var(--text-strong)] transition-all flex items-center gap-1.5"
           >
             <span>Matches</span>
             {matches.length > 0 && (
-              <span className="px-1.5 py-0.5 rounded-full bg-[#1B4332] text-white text-[10px] font-extrabold">
+              <span className="px-1.5 py-0.5 rounded-full bg-[var(--primary)] text-[var(--on-primary)] text-[10px] font-extrabold">
                 {matches.length}
               </span>
             )}
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveSubTab('people')}
+            className="px-5 py-2 rounded-xl text-xs font-bold text-[var(--text-muted)] hover:text-[var(--text-strong)] transition-all"
+          >
+            👥 People
           </button>
         </div>
 
         {/* Role perspective banner */}
         <div className="w-full flex items-center justify-between px-2">
           <div className="text-left">
-            <h1 className="text-xl sm:text-2xl font-extrabold text-[#1B4332] tracking-tight flex items-center gap-2">
+            <h1 className="text-xl sm:text-2xl font-extrabold text-[var(--heading)] tracking-tight flex items-center gap-2">
               <span>{isFarmer ? 'Find Investors' : 'Discover Farms'}</span>
             </h1>
-            <p className="text-xs text-stone-500 font-medium mt-0.5">
+            <p className="text-xs text-[var(--text-muted)] font-medium mt-0.5">
               {isFarmer
                 ? 'Swipe right to connect with agricultural investors'
                 : 'Swipe right to explore farm opportunities'}
@@ -142,7 +195,7 @@ export const SwipeDiscovery: React.FC = () => {
           <button
             id="discover-role-toggle-btn"
             onClick={() => switchUserRole(isFarmer ? 'investor' : 'farmer')}
-            className="px-3 py-1.5 rounded-xl text-[11px] font-bold bg-[#E9EDC9] hover:bg-[#dfe4b8] text-[#1B4332] border border-[#81B29A]/40 transition-colors shrink-0"
+            className="px-3 py-1.5 rounded-xl text-[11px] font-bold bg-[var(--surface-strong)] hover:bg-[var(--surface-hover)] text-[var(--heading)] border border-[var(--border-strong)] transition-colors shrink-0"
             title="Switch viewing role"
           >
             Viewing as: <strong>{isFarmer ? 'Farmer' : 'Investor'}</strong>
@@ -151,12 +204,12 @@ export const SwipeDiscovery: React.FC = () => {
       </div>
 
       {/* Swipe Deck Viewport */}
-      <div className="relative w-full h-[520px] sm:h-[550px] flex items-center justify-center select-none">
+      <div className="relative w-full h-[430px] sm:h-[550px] flex items-center justify-center select-none">
         {hasMore ? (
           <>
             {/* Background Card Preview */}
             {isFarmer && nextInvestorCard && (
-              <div className="absolute inset-0 w-full h-full transform scale-95 translate-y-3 opacity-50 pointer-events-none rounded-3xl overflow-hidden bg-white shadow-md border border-stone-200">
+              <div className="absolute inset-0 w-full h-full transform scale-95 translate-y-3 opacity-50 pointer-events-none rounded-3xl overflow-hidden bg-[var(--surface)] shadow-md border border-[var(--border)]">
                 <img
                   src={nextInvestorCard.avatar}
                   alt={nextInvestorCard.name}
@@ -166,7 +219,7 @@ export const SwipeDiscovery: React.FC = () => {
             )}
 
             {!isFarmer && nextOpp && (
-              <div className="absolute inset-0 w-full h-full transform scale-95 translate-y-3 opacity-50 pointer-events-none rounded-3xl overflow-hidden bg-white shadow-md border border-stone-200">
+              <div className="absolute inset-0 w-full h-full transform scale-95 translate-y-3 opacity-50 pointer-events-none rounded-3xl overflow-hidden bg-[var(--surface)] shadow-md border border-[var(--border)]">
                 <img
                   src={nextOpp.images?.[0] || '/images/zimbabwe/farm-landscape.svg'}
                   alt={nextOpp.farmName}
@@ -198,19 +251,25 @@ export const SwipeDiscovery: React.FC = () => {
           /* Empty / Deck Finished State */
           <div
             id="empty-deck-card"
-            className="w-full h-full flex flex-col items-center justify-center p-8 rounded-3xl bg-white border border-stone-200 shadow-xl text-center space-y-4"
+            className="w-full h-full flex flex-col items-center justify-center p-8 rounded-3xl bg-[var(--surface)] border border-[var(--border)] shadow-xl text-center space-y-4"
           >
-            <div className="w-16 h-16 rounded-full bg-[#E9EDC9] text-[#1B4332] flex items-center justify-center mx-auto shadow-inner">
-              <Sparkles size={30} className="text-[#D4A373] fill-[#D4A373]" />
+            <div className="w-16 h-16 rounded-full bg-[var(--surface-strong)] text-[var(--heading)] flex items-center justify-center mx-auto shadow-inner">
+              <Sparkles size={30} className="text-[var(--accent)] fill-[var(--accent)]" />
             </div>
 
             <div className="space-y-1.5 max-w-xs mx-auto">
-              <h3 className="text-xl font-bold text-[#1B4332]">
-                {isFarmer ? 'All Investors Reviewed' : 'All Farms Reviewed'}
-              </h3>
-              <p className="text-xs text-stone-500 font-medium leading-relaxed">
+              <h3 className="text-xl font-bold text-[var(--heading)]">
                 {isFarmer
-                  ? "You've seen all potential investors for now. Refresh to review again or check your matches!"
+                  ? investorCards.length === 0
+                    ? 'No Investor Profiles Available'
+                    : 'All Investors Reviewed'
+                  : 'All Farms Reviewed'}
+              </h3>
+              <p className="text-xs text-[var(--text-muted)] font-medium leading-relaxed">
+                {isFarmer
+                  ? investorCards.length === 0
+                    ? 'No real investor profiles are currently available. Demonstration profiles are not shown as registered users.'
+                    : "You've seen all potential investors for now. Refresh to review again or check your matches!"
                   : "You've reviewed all active farm opportunities. Refresh to view again or check your matches!"}
               </p>
             </div>
@@ -219,7 +278,7 @@ export const SwipeDiscovery: React.FC = () => {
               <button
                 id="reset-swipes-deck-btn"
                 onClick={() => (isFarmer ? resetInvestorSwipes() : resetSwipes())}
-                className="w-full py-3 px-4 rounded-xl bg-[#1B4332] hover:bg-[#153427] text-white font-bold text-sm shadow-md flex items-center justify-center gap-2 transition-transform active:scale-95"
+                className="w-full py-3 px-4 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] font-bold text-sm shadow-md flex items-center justify-center gap-2 transition-transform active:scale-95"
               >
                 <RotateCcw size={16} />
                 <span>Refresh Cards</span>
@@ -228,7 +287,7 @@ export const SwipeDiscovery: React.FC = () => {
               <button
                 id="view-matches-from-empty-btn"
                 onClick={() => setActiveSubTab('matches')}
-                className="w-full py-2.5 px-4 rounded-xl bg-stone-100 hover:bg-stone-200 text-[#1B4332] font-bold text-xs flex items-center justify-center gap-1.5 transition-colors"
+                className="w-full py-2.5 px-4 rounded-xl bg-[var(--surface-muted)] hover:bg-[var(--surface-hover)] text-[var(--heading)] font-bold text-xs flex items-center justify-center gap-1.5 transition-colors"
               >
                 <span>View Matches ({matches.length})</span>
                 <ArrowRight size={14} />
@@ -240,7 +299,7 @@ export const SwipeDiscovery: React.FC = () => {
 
       {/* Swipe Action Buttons */}
       {hasMore && (
-        <div id="swipe-action-controls" className="flex items-center justify-center gap-5 sm:gap-6 mt-4 w-full max-w-xs">
+        <div id="swipe-action-controls" className="flex items-center justify-center gap-4 sm:gap-6 mt-3 sm:mt-4 w-full max-w-xs">
           {/* Skip / Pass Button (Left) */}
           <button
             id="btn-swipe-pass"
@@ -248,10 +307,10 @@ export const SwipeDiscovery: React.FC = () => {
               if (isFarmer && currentInvestorCard) handleInvestorSwipe('pass', currentInvestorCard);
               if (!isFarmer && currentOpp) handleSwipe('pass', currentOpp);
             }}
-            className="w-14 h-14 rounded-full bg-white hover:bg-rose-50 border-2 border-rose-300 text-rose-600 flex items-center justify-center shadow-md hover:shadow-lg transition-transform active:scale-90"
+            className="w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-[var(--surface)] hover:bg-[color-mix(in_srgb,var(--danger)_12%,var(--surface))] border-2 border-[color-mix(in_srgb,var(--danger)_55%,transparent)] text-[var(--danger)] flex items-center justify-center shadow-md hover:shadow-lg transition-transform active:scale-90"
             title="Pass ❌ (Swipe Left)"
           >
-            <X size={26} strokeWidth={2.5} />
+            <X size={24} strokeWidth={2.5} className="sm:h-[26px] sm:w-[26px]" />
           </button>
 
           {/* View Profile / Details Button */}
@@ -261,10 +320,10 @@ export const SwipeDiscovery: React.FC = () => {
               if (isFarmer && currentInvestorCard) setSelectedInvestor(currentInvestorCard);
               if (!isFarmer && currentOpp) setSelectedOpportunity(currentOpp);
             }}
-            className="w-11 h-11 rounded-full bg-white hover:bg-stone-100 border border-stone-200 text-stone-700 flex items-center justify-center shadow-xs transition-transform active:scale-90"
+            className="w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-[var(--surface)] hover:bg-[var(--surface-hover)] border border-[var(--border)] text-[var(--text)] flex items-center justify-center shadow-xs transition-transform active:scale-90"
             title="Tap card to view full profile"
           >
-            <Info size={20} />
+            <Info size={18} className="sm:h-5 sm:w-5" />
           </button>
 
           {/* Like / Interested Button (Right) */}
@@ -274,10 +333,10 @@ export const SwipeDiscovery: React.FC = () => {
               if (isFarmer && currentInvestorCard) handleInvestorSwipe('like', currentInvestorCard);
               if (!isFarmer && currentOpp) handleSwipe('like', currentOpp);
             }}
-            className="w-14 h-14 rounded-full bg-[#1B4332] hover:bg-[#153427] text-white flex items-center justify-center shadow-lg shadow-[#1B4332]/30 hover:shadow-xl transition-transform active:scale-90"
+            className="w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-[var(--on-primary)] flex items-center justify-center shadow-lg shadow-[#1B3C2B]/30 hover:shadow-xl transition-transform active:scale-90"
             title="Interested ❤️ (Swipe Right)"
           >
-            <Heart size={26} className="fill-white" />
+            <Heart size={24} className="fill-current sm:h-[26px] sm:w-[26px]" />
           </button>
         </div>
       )}
@@ -333,25 +392,25 @@ const OpportunitySwipeCard: React.FC<OpportunitySwipeCardProps> = ({
       dragElastic={0.8}
       onDragEnd={handleDragEnd}
       onClick={onOpenDetails}
-      className="absolute inset-0 w-full h-full bg-white rounded-3xl shadow-xl border border-stone-200 overflow-hidden cursor-grab active:cursor-grabbing flex flex-col"
+      className="absolute inset-0 w-full h-full bg-[var(--surface)] rounded-3xl shadow-xl border border-[var(--border)] overflow-hidden cursor-grab active:cursor-grabbing flex flex-col"
     >
       {/* Swipe Badges */}
       <motion.div
         style={{ opacity: likeOpacity }}
-        className="absolute top-6 right-6 z-30 px-3.5 py-1.5 border-3 border-[#1B4332] text-[#1B4332] font-black rounded-xl text-xl uppercase tracking-wider rotate-12 bg-white/95 backdrop-blur-xs shadow-md pointer-events-none"
+        className="absolute top-6 right-6 z-30 px-3.5 py-1.5 border-3 border-[var(--primary)] text-[var(--primary)] font-black rounded-xl text-xl uppercase tracking-wider rotate-12 bg-[var(--surface)] shadow-md pointer-events-none"
       >
         INTERESTED ❤️
       </motion.div>
 
       <motion.div
         style={{ opacity: passOpacity }}
-        className="absolute top-6 left-6 z-30 px-3.5 py-1.5 border-3 border-rose-600 text-rose-600 font-black rounded-xl text-xl uppercase tracking-wider -rotate-12 bg-white/95 backdrop-blur-xs shadow-md pointer-events-none"
+        className="absolute top-6 left-6 z-30 px-3.5 py-1.5 border-3 border-[var(--danger)] text-[var(--danger)] font-black rounded-xl text-xl uppercase tracking-wider -rotate-12 bg-[var(--surface)] shadow-md pointer-events-none"
       >
         PASS ❌
       </motion.div>
 
       {/* Main Farm Photo with Hero Overlay */}
-      <div className="relative h-64 sm:h-72 w-full shrink-0 bg-stone-900">
+      <div className="relative h-56 sm:h-72 w-full shrink-0 bg-stone-900">
         <img
           src={opportunity.images?.[0] || '/images/zimbabwe/farm-landscape.svg'}
           alt={opportunity.farmName}
@@ -361,33 +420,33 @@ const OpportunitySwipeCard: React.FC<OpportunitySwipeCardProps> = ({
 
         {/* Category Tag on top of photo */}
         <div className="absolute top-4 left-4 z-10">
-          <span className="px-3 py-1 rounded-full bg-black/50 backdrop-blur-md text-[#E9EDC9] text-xs font-bold border border-white/20">
+          <span className="px-3 py-1 rounded-full bg-[#0E110F]/70 backdrop-blur-md text-[#FFFDF5] text-xs font-bold border border-white/25">
             🌱 {opportunity.category}
           </span>
         </div>
 
         {/* Bottom Hero Info on Image */}
         <div className="absolute bottom-3 left-4 right-4 text-white pointer-events-none">
-          <h2 className="text-xl sm:text-2xl font-extrabold leading-tight tracking-tight drop-shadow-md">
+          <h2 className="text-xl sm:text-2xl font-extrabold leading-tight tracking-tight text-white drop-shadow-md">
             {opportunity.farmName}
           </h2>
           <p className="text-xs text-stone-200 flex items-center gap-1 mt-1 font-medium">
-            <MapPin size={13} className="text-[#81B29A] shrink-0" />
+            <MapPin size={13} className="text-[#6F8B5E] shrink-0" />
             <span>{opportunity.location}</span>
           </p>
         </div>
       </div>
 
       {/* Simple Card Details */}
-      <div className="p-4 sm:p-5 flex-1 flex flex-col justify-between bg-stone-50/70">
+      <div className="p-4 sm:p-5 flex-1 flex flex-col justify-between bg-[var(--surface-muted)]">
         {/* Key Info: Funding Required & Farmer */}
-        <div className="flex items-center justify-between p-3 rounded-2xl bg-white border border-stone-200/90 shadow-2xs">
+        <div className="flex items-center justify-between p-3 rounded-2xl bg-[var(--surface-raised)] border border-[var(--border)] shadow-2xs">
           <div>
-            <span className="text-[10px] font-bold text-stone-400 uppercase tracking-wider block">
+            <span className="text-[10px] font-bold text-[var(--text-muted)] uppercase tracking-wider block">
               Funding Required
             </span>
-            <p className="text-lg font-black text-[#1B4332] flex items-center gap-1">
-              <DollarSign size={16} className="text-emerald-700 -ml-1 shrink-0" />
+            <p className="text-lg font-black text-[var(--heading)] flex items-center gap-1">
+              <DollarSign size={16} className="text-[var(--sage)] -ml-1 shrink-0" />
               ${opportunity.fundingRequired.toLocaleString()}
             </p>
           </div>
@@ -396,26 +455,26 @@ const OpportunitySwipeCard: React.FC<OpportunitySwipeCardProps> = ({
             <img
               src={opportunity.farmerAvatar}
               alt={opportunity.farmerName}
-              className="w-9 h-9 rounded-full object-cover border-2 border-[#1B4332]/30"
+              className="w-9 h-9 rounded-full object-cover border-2 border-[var(--border-strong)]"
             />
             <div className="text-right">
-              <span className="text-xs font-bold text-stone-800 block leading-tight">
+              <span className="text-xs font-bold text-[var(--text-strong)] block leading-tight">
                 {opportunity.farmerName}
               </span>
-              <span className="text-[10px] text-stone-500 font-medium">Farmer</span>
+              <span className="text-[10px] text-[var(--text-muted)] font-medium">Farmer</span>
             </div>
           </div>
         </div>
 
         {/* Short Description */}
-        <p className="text-xs text-stone-600 line-clamp-3 leading-relaxed font-medium my-2">
+        <p className="text-xs text-[var(--text-muted)] line-clamp-2 sm:line-clamp-3 leading-relaxed font-medium my-2">
           {opportunity.description}
         </p>
 
         {/* Tap Prompt Footer */}
-        <div className="pt-2 border-t border-stone-200/70 flex items-center justify-between text-xs text-stone-500 font-medium">
-          <span className="text-[11px] text-stone-400">Tap card for full farm details</span>
-          <span className="text-xs font-bold text-[#1B4332] flex items-center gap-1">
+        <div className="pt-2 border-t border-[var(--border-subtle)] flex items-center justify-between text-xs text-[var(--text-muted)] font-medium">
+          <span className="text-[11px] text-[var(--text-muted)]">Tap card for full farm details</span>
+          <span className="text-xs font-bold text-[var(--primary)] flex items-center gap-1">
             <span>View Farm</span>
             <ArrowRight size={13} />
           </span>
@@ -473,25 +532,25 @@ const InvestorSwipeCard: React.FC<InvestorSwipeCardProps> = ({
       dragElastic={0.8}
       onDragEnd={handleDragEnd}
       onClick={onOpenDetails}
-      className="absolute inset-0 w-full h-full bg-white rounded-3xl shadow-xl border border-stone-200 overflow-hidden cursor-grab active:cursor-grabbing flex flex-col"
+      className="absolute inset-0 w-full h-full bg-[var(--surface)] rounded-3xl shadow-xl border border-[var(--border)] overflow-hidden cursor-grab active:cursor-grabbing flex flex-col"
     >
       {/* Swipe Badges */}
       <motion.div
         style={{ opacity: likeOpacity }}
-        className="absolute top-6 right-6 z-30 px-3.5 py-1.5 border-3 border-[#1B4332] text-[#1B4332] font-black rounded-xl text-xl uppercase tracking-wider rotate-12 bg-white/95 backdrop-blur-xs shadow-md pointer-events-none"
+        className="absolute top-6 right-6 z-30 px-3.5 py-1.5 border-3 border-[var(--primary)] text-[var(--primary)] font-black rounded-xl text-xl uppercase tracking-wider rotate-12 bg-[var(--surface)] shadow-md pointer-events-none"
       >
         INTERESTED ❤️
       </motion.div>
 
       <motion.div
         style={{ opacity: passOpacity }}
-        className="absolute top-6 left-6 z-30 px-3.5 py-1.5 border-3 border-rose-600 text-rose-600 font-black rounded-xl text-xl uppercase tracking-wider -rotate-12 bg-white/95 backdrop-blur-xs shadow-md pointer-events-none"
+        className="absolute top-6 left-6 z-30 px-3.5 py-1.5 border-3 border-[var(--danger)] text-[var(--danger)] font-black rounded-xl text-xl uppercase tracking-wider -rotate-12 bg-[var(--surface)] shadow-md pointer-events-none"
       >
         PASS ❌
       </motion.div>
 
       {/* Main Investor Photo with Hero Overlay */}
-      <div className="relative h-64 sm:h-72 w-full shrink-0 bg-stone-900">
+      <div className="relative h-56 sm:h-72 w-full shrink-0 bg-stone-900">
         <img
           src={investor.avatar}
           alt={investor.name}
@@ -501,51 +560,51 @@ const InvestorSwipeCard: React.FC<InvestorSwipeCardProps> = ({
 
         {/* Verified / Category Tag on top of photo */}
         <div className="absolute top-4 left-4 z-10 flex items-center gap-2">
-          <span className="px-3 py-1 rounded-full bg-black/50 backdrop-blur-md text-[#E9EDC9] text-xs font-bold border border-white/20">
+          <span className="px-3 py-1 rounded-full bg-[#0E110F]/70 backdrop-blur-md text-[#FFFDF5] text-xs font-bold border border-white/25">
             💼 {investor.category}
           </span>
         </div>
 
         {/* Bottom Hero Info on Image */}
         <div className="absolute bottom-3 left-4 right-4 text-white pointer-events-none">
-          <h2 className="text-xl sm:text-2xl font-extrabold leading-tight tracking-tight drop-shadow-md">
+          <h2 className="text-xl sm:text-2xl font-extrabold leading-tight tracking-tight text-white drop-shadow-md">
             {investor.name}
           </h2>
           {investor.firmName && (
-            <p className="text-xs text-[#E9EDC9] font-semibold flex items-center gap-1 mt-0.5">
+            <p className="text-xs text-[#E5E0CE] font-semibold flex items-center gap-1 mt-0.5">
               <Building size={12} />
               <span>{investor.firmName}</span>
             </p>
           )}
           <p className="text-xs text-stone-200 flex items-center gap-1 mt-0.5 font-medium">
-            <MapPin size={13} className="text-[#81B29A] shrink-0" />
+            <MapPin size={13} className="text-[#6F8B5E] shrink-0" />
             <span>{investor.location}</span>
           </p>
         </div>
       </div>
 
       {/* Simple Card Details */}
-      <div className="p-4 sm:p-5 flex-1 flex flex-col justify-between bg-stone-50/70">
-        {/* Key Info: Investment Range & Category */}
-        <div className="p-3 rounded-2xl bg-white border border-stone-200/90 shadow-2xs">
-          <span className="text-[10px] font-bold text-stone-400 uppercase tracking-wider block">
+      <div className="p-4 sm:p-5 flex-1 flex flex-col justify-between bg-[var(--surface-muted)]">
+        {/* Key Info: Investment Range */}
+        <div className="p-3.5 rounded-2xl bg-[var(--surface-raised)] border border-[var(--border)] shadow-2xs">
+          <span className="text-[10px] font-bold text-[var(--text-muted)] uppercase tracking-wider block">
             Investment Range
           </span>
-          <p className="text-lg font-black text-[#1B4332] flex items-center gap-1 mt-0.5">
-            <DollarSign size={16} className="text-emerald-700 -ml-1 shrink-0" />
+          <p className="text-xl font-black text-[var(--heading)] flex items-center gap-1.5 mt-1 leading-none">
+            <DollarSign size={18} className="text-[var(--sage)] -ml-1 shrink-0" />
             {investor.investmentRange}
           </p>
         </div>
 
         {/* Short Description */}
-        <p className="text-xs text-stone-600 line-clamp-3 leading-relaxed font-medium my-2">
+        <p className="text-xs text-[var(--text-muted)] line-clamp-2 sm:line-clamp-3 leading-relaxed font-medium my-2">
           {investor.description}
         </p>
 
         {/* Tap Prompt Footer */}
-        <div className="pt-2 border-t border-stone-200/70 flex items-center justify-between text-xs text-stone-500 font-medium">
-          <span className="text-[11px] text-stone-400">Tap card for full investor profile</span>
-          <span className="text-xs font-bold text-[#1B4332] flex items-center gap-1">
+        <div className="pt-2 border-t border-[var(--border-subtle)] flex items-center justify-between text-xs text-[var(--text-muted)] font-medium">
+          <span className="text-[11px] text-[var(--text-muted)]">Tap card for full investor profile</span>
+          <span className="text-xs font-bold text-[var(--primary)] flex items-center gap-1">
             <span>View Profile</span>
             <ArrowRight size={13} />
           </span>

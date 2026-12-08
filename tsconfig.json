@@ -24,9 +24,13 @@
     "noEmit": true
   },
   "exclude": [
-    "node_modules",
-    "dist",
+    ".netlify",
     "android",
-    ".netlify"
+    "coverage",
+    "dist",
+    "ios/App/Pods",
+    "node_modules",
+    "src-tauri/gen",
+    "src-tauri/target"
   ]
 }

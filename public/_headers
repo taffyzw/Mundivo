@@ -1,3 +1,41 @@
-/downloads/mundivo-android.apk
+/downloads/mundivo.apk
   Content-Type: application/vnd.android.package-archive
   Content-Disposition: attachment; filename="Mundivo-Android.apk"
+  Cache-Control: no-store, max-age=0, must-revalidate
+
+/downloads/android-release.json
+  Content-Type: application/json
+  Cache-Control: no-store, max-age=0, must-revalidate
+
+/downloads/apps-manifest.json
+  Content-Type: application/json
+  Cache-Control: no-store, max-age=0, must-revalidate
+
+/downloads/desktop-release.json
+  Content-Type: application/json
+  Cache-Control: public, max-age=0, must-revalidate
+
+/downloads/*.AppImage
+  Content-Type: application/vnd.appimage
+  Content-Disposition: attachment; filename="MUNDIVO-linux-x86_64.AppImage"
+  Cache-Control: public, max-age=0, must-revalidate
+
+/downloads/*.deb
+  Content-Type: application/vnd.debian.binary-package
+  Content-Disposition: attachment; filename="MUNDIVO-linux-amd64.deb"
+  Cache-Control: public, max-age=0, must-revalidate
+
+/downloads/*.exe
+  Content-Type: application/vnd.microsoft.portable-executable
+  Content-Disposition: attachment; filename="MUNDIVO-windows-x64-setup.exe"
+  Cache-Control: public, max-age=0, must-revalidate
+
+/downloads/*.msi
+  Content-Type: application/x-msi
+  Content-Disposition: attachment; filename="MUNDIVO-windows-x64.msi"
+  Cache-Control: public, max-age=0, must-revalidate
+
+/downloads/*.dmg
+  Content-Type: application/x-apple-diskimage
+  Content-Disposition: attachment; filename="MUNDIVO-macos-universal.dmg"
+  Cache-Control: public, max-age=0, must-revalidate

@@ -251,8 +251,8 @@ export const AdminInvestmentModeration: React.FC = () => {
 
       {/* Opportunity Details Inspector Modal */}
       {selectedOpp && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-fadeIn">
-          <div className="bg-white rounded-3xl max-w-2xl w-full shadow-2xl border border-slate-200 overflow-hidden max-h-[90vh] flex flex-col">
+        <div className="ui-modal-overlay">
+          <div className="ui-modal-panel flex max-w-2xl flex-col overflow-hidden">
             <div className="p-6 bg-slate-900 text-white flex items-center justify-between">
               <div>
                 <h3 className="text-lg font-bold">{selectedOpp.farmName}</h3>

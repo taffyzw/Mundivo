@@ -79,7 +79,7 @@ export const AdminAnalytics: React.FC = () => {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
         <div>
           <h2 className="text-xl font-bold text-slate-900 flex items-center gap-2">
-            <TrendingUp className="w-5 h-5 text-purple-600" />
+            <TrendingUp className="w-5 h-5 text-[#B65C45]" />
             Platform Financial & Growth Analytics
           </h2>
           <p className="text-xs text-slate-500 mt-1">
@@ -129,8 +129,8 @@ export const AdminAnalytics: React.FC = () => {
         <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
           <span className="text-xs font-bold text-slate-400 uppercase tracking-wider block">Match-to-Investment Conversion</span>
           <div className="mt-2 flex items-baseline gap-2">
-            <span className="text-2xl font-black text-purple-700">68.4%</span>
-            <span className="text-xs text-purple-600 font-semibold">Tinder Swipe Match Velocity</span>
+            <span className="text-2xl font-black text-[#B65C45]">68.4%</span>
+            <span className="text-xs text-[#B65C45] font-semibold">Tinder Swipe Match Velocity</span>
           </div>
           <span className="text-xs text-slate-500 mt-1 block">Average time to term sheet: 4.2 days</span>
         </div>

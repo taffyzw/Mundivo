@@ -1,12 +1,12 @@
 {
   "name": "MUNDIVO — Connecting Agriculture. Growing Opportunity.",
   "short_name": "MUNDIVO",
-  "description": "MUNDIVO — Connecting Agriculture. Growing Opportunity. Digital agricultural investment matching, Gemini-powered Farm AI agronomist, and direct farm marketplace.",
+  "description": "MUNDIVO — Connecting Agriculture. Growing Opportunity. Digital agricultural investment matching, Mundi AI agronomist, and direct farm marketplace.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#F8F9F4",
-  "theme_color": "#1B4332",
+  "background_color": "#F7F4EB",
+  "theme_color": "#1B3C2B",
   "icons": [
     {
       "src": "/android-chrome-192x192.png",
@@ -21,7 +21,7 @@
       "purpose": "any"
     },
     {
-      "src": "/android-chrome-512x512.png",
+      "src": "/maskable-512x512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"

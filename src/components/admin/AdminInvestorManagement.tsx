@@ -246,8 +246,8 @@ export const AdminInvestorManagement: React.FC = () => {
 
       {/* Investor Dossier Modal */}
       {selectedInvestor && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-fadeIn">
-          <div className="bg-white rounded-3xl max-w-xl w-full shadow-2xl border border-slate-200 overflow-hidden max-h-[90vh] flex flex-col">
+        <div className="ui-modal-overlay">
+          <div className="ui-modal-panel flex max-w-xl flex-col overflow-hidden">
             <div className="p-6 bg-slate-900 text-white flex items-center justify-between">
               <div className="flex items-center gap-3">
                 <img

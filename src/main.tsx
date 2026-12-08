@@ -1,7 +1,12 @@
 import {StrictMode} from 'react';
 import {createRoot} from 'react-dom/client';
 import {AppErrorBoundary} from './components/common/AppErrorBoundary';
+import {initializeTheme} from './lib/theme';
+import {installExternalLinkHandler} from './lib/externalLinks';
 import './index.css';
+
+initializeTheme();
+installExternalLinkHandler();
 
 const root = createRoot(document.getElementById('root')!);
 
@@ -10,9 +15,9 @@ const hasSupabaseConfig = Boolean(
 );
 
 const ConfigErrorScreen = ({ message }: { message: string }) => (
-  <div className="min-h-screen grid place-items-center bg-[#F8F9F4] p-5">
+  <div className="min-h-screen grid place-items-center bg-[#F7F2E7] p-5">
     <div className="max-w-lg w-full rounded-3xl bg-white border border-stone-200 shadow-xl p-8 text-center space-y-3">
-      <h1 className="text-xl font-black text-[#1B4332]">Mundivo configuration required</h1>
+      <h1 className="text-xl font-black text-[#1B3C2B]">Mundivo configuration required</h1>
       <p className="text-sm text-stone-600">{message}</p>
     </div>
   </div>

@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
-import { Capacitor } from '@capacitor/core';
+import { isInstalledApp, MUNDIVO_WEB_ORIGIN } from '../lib/platform';
 import {
   User,
   UserRole,
@@ -46,6 +46,14 @@ import {
   DEMO_FARM_AI_METRICS,
 } from '../data/mockData';
 import { supabase } from '../lib/supabase';
+import { mapProductRow } from '../lib/productMapping';
+import { DiscoveryProfileRow, mapDiscoveryProfile } from '../lib/profileDiscovery';
+import {
+  clearPendingAuthFlow,
+  describeAuthError,
+  readPendingAuthFlow,
+  redactAuthDiagnostic,
+} from '../lib/authSupport';
 import {
   FarmerDocumentError,
   createFarmerDocumentSignedUrl,
@@ -116,8 +124,15 @@ interface AppContextType {
   
   // Products & Inquiries
   products: Product[];
-  addProduct: (product: Omit<Product, 'id' | 'createdAt'>) => void;
-  deleteProduct: (productId: string) => void;
+  productsLoadState: 'idle' | 'loading' | 'loaded' | 'error';
+  productsLoadError: string | null;
+  refreshProducts: () => Promise<void>;
+  discoveredUsers: User[];
+  discoveryLoadState: 'idle' | 'loading' | 'loaded' | 'error';
+  discoveryLoadError: string | null;
+  refreshDiscoveryProfiles: (options?: { search?: string; role?: 'all' | 'farmer' | 'investor' }) => Promise<void>;
+  addProduct: (product: Omit<Product, 'id' | 'createdAt'>) => Promise<{ success: boolean; error?: string; product?: Product }>;
+  deleteProduct: (productId: string) => Promise<{ success: boolean; error?: string }>;
   inquiries: ProductInquiry[];
   createInquiry: (inquiry: Omit<ProductInquiry, 'id' | 'createdAt' | 'status'>) => void;
 
@@ -161,6 +176,14 @@ interface AppContextType {
   farmerProfileLoadError: string | null;
   retryFarmerProfileLoad: () => Promise<void>;
   saveFarmerProfile: (profileData: FarmDetailsPayload) => Promise<{ success: boolean; error?: string; warning?: string }>;
+  saveInvestorProfile: (profileData: {
+    investmentInterests: string[];
+    preferredRegions: string[];
+    minimumInvestment: number;
+    maximumInvestment: number;
+    riskPreference: string;
+    bio: string;
+  }) => Promise<{ success: boolean; error?: string }>;
   farmerDocuments: FarmerDocument[];
   farmerDocumentsLoadState: DocumentLoadState;
   farmerDocumentsLoadError: string | null;
@@ -190,7 +213,7 @@ interface AppContextType {
   adminActiveSection: string;
   setAdminActiveSection: (section: string) => void;
   
-  // Farm AI Chat
+  // Mundi Chat
   aiMessages: FarmAIChatMessage[];
   isAiLoading: boolean;
   sendAiMessage: (message: string, imageBase64?: string) => Promise<void>;
@@ -227,6 +250,19 @@ const GUEST_USER: User = {
   city: 'Zimbabwe',
   avatar: '/images/demo/farms/zimbabwe-maize-irrigation-hero.webp',
 };
+
+/**
+ * Public registration only supports the two self-service workspaces. The
+ * value comes from user-controlled sign-up metadata, so administrator (and
+ * non-public buyer) claims must never be accepted from it. Privileged roles
+ * are provisioned out of band and are preserved from the database profile.
+ */
+type SelfServiceRole = Extract<UserRole, 'farmer' | 'investor'>;
+
+function normalizeSelfServiceRole(value: unknown): SelfServiceRole | null {
+  const normalized = String(value ?? '').trim().toLowerCase();
+  return normalized === 'farmer' || normalized === 'investor' ? normalized : null;
+}
 
 type SupabaseProfile = {
   id: string;
@@ -281,7 +317,7 @@ const INITIAL_AI_MESSAGES: FarmAIChatMessage[] = [
   {
     id: 'ai_welcome',
     sender: 'ai',
-    text: `Hello! I am **Farm AI**, your intelligent agricultural advisor for Zimbabwean and African farming operations.\n\nI can assist you with:\n- **Crop Agronomy & Fertilizer Schedules** (Maize, Wheat, Soybeans, Veggies)\n- **Pest & Disease Diagnosis** (Fall armyworm, blight, chlorosis)\n- **Livestock Health & Feed Formulation** (Cattle, Broilers, Layers, Goats)\n- **Solar Drip Irrigation & Soil pH Correction**\n- **Agri-Business Financial Planning & Cost of Production**\n\n*What would you like to ask or inspect today?*`,
+    text: `Hello! I am **Mundi**, your intelligent agricultural advisor for Zimbabwean and African farming operations.\n\nI can assist you with:\n- **Crop Agronomy & Fertilizer Schedules** (Maize, Wheat, Soybeans, Veggies)\n- **Pest & Disease Diagnosis** (Fall armyworm, blight, chlorosis)\n- **Livestock Health & Feed Formulation** (Cattle, Broilers, Layers, Goats)\n- **Solar Drip Irrigation & Soil pH Correction**\n- **Agri-Business Financial Planning & Cost of Production**\n\n*What would you like to ask or inspect today?*`,
     timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
   },
 ];
@@ -448,6 +484,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const farmerProfileRequestSeqRef = useRef(0);
   const authLoadRef = useRef<{ userId: string; generation: number; promise: Promise<void> } | null>(null);
   const initialSessionHandledRef = useRef(false);
+  const pendingSignupConfirmationRef = useRef(false);
+  const emailOtpInFlightRef = useRef(false);
+  // Set once an email token-hash link has been verified in this page load.
+  // The INITIAL_SESSION snapshot can be older than that verification, so it
+  // must not be allowed to sign the freshly confirmed user back out.
+  const emailOtpHandledRef = useRef(false);
   const farmSaveInFlightRef = useRef(false);
   const retryProfileInFlightRef = useRef(false);
   const documentUploadInFlightRef = useRef(false);
@@ -482,16 +524,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   });
 
   const [activeSwipeIndex, setActiveSwipeIndex] = useState<number>(0);
-  const [investorCards, setInvestorCards] = useState<InvestorCard[]>(() => {
-    const saved = localStorage.getItem('farmvest_investor_cards');
-    if (!saved) return DEMO_INVESTOR_CARDS;
-    try {
-      return refreshCachedDiscoverCards(JSON.parse(saved));
-    } catch (error) {
-      console.warn('Failed parsing cached investor cards', error);
-      return DEMO_INVESTOR_CARDS;
-    }
-  });
+  // Real discovery is backed by Supabase. Demo investor cards are intentionally
+  // not seeded as if they were registered MUNDIVO users.
+  const [investorCards, setInvestorCards] = useState<InvestorCard[]>(() => []);
   const [activeInvestorSwipeIndex, setActiveInvestorSwipeIndex] = useState<number>(0);
   const [selectedInvestor, setSelectedInvestor] = useState<InvestorCard | null>(null);
 
@@ -518,6 +553,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [products, setProducts] = useState<Product[]>(() =>
     readCachedJson('farmvest_products', DEMO_PRODUCTS),
   );
+  const [productsLoadState, setProductsLoadState] = useState<'idle' | 'loading' | 'loaded' | 'error'>('idle');
+  const [productsLoadError, setProductsLoadError] = useState<string | null>(null);
+  const productsRefreshInFlightRef = useRef<Promise<void> | null>(null);
+
+  const [discoveredUsers, setDiscoveredUsers] = useState<User[]>([]);
+  const [discoveryLoadState, setDiscoveryLoadState] = useState<'idle' | 'loading' | 'loaded' | 'error'>('idle');
+  const [discoveryLoadError, setDiscoveryLoadError] = useState<string | null>(null);
+  const discoveryRefreshInFlightRef = useRef<Promise<void> | null>(null);
 
   const [inquiries, setInquiries] = useState<ProductInquiry[]>(() =>
     readCachedJson('farmvest_inquiries', [] as ProductInquiry[]),
@@ -602,7 +645,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     minReturn: 0,
   });
 
-  // Farm AI State
+  // Mundi State
   const [aiMessages, setAiMessages] = useState<FarmAIChatMessage[]>(createInitialAiMessages);
   const [isAiLoading, setIsAiLoading] = useState(false);
 
@@ -791,26 +834,41 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return false;
   };
 
-  const createSupabaseProfile = async (sessionUser: import('@supabase/supabase-js').User): Promise<void> => {
-    const requestedRole = sessionUser.user_metadata?.role;
-    const role: UserRole = requestedRole === 'investor'
-      ? 'investor'
-      : requestedRole === 'farmer'
-        ? 'farmer'
-        : currentRoleRef.current === 'investor' || currentRoleRef.current === 'farmer'
-          ? currentRoleRef.current
-          : 'farmer';
+  const buildProfileDefaults = (sessionUser: import('@supabase/supabase-js').User) => {
+    const requestedRole = normalizeSelfServiceRole(sessionUser.user_metadata?.role);
+    // The database profile remains the authority for privileged roles. This
+    // value is only used to bootstrap a missing profile, so admin/buyer claims
+    // in user metadata are deliberately ignored.
+    const role: UserRole = requestedRole
+      ?? (currentRoleRef.current === 'investor' || currentRoleRef.current === 'farmer'
+        ? currentRoleRef.current
+        : 'farmer');
     const metadataFirstName = String(sessionUser.user_metadata?.first_name || '').trim();
     const metadataLastName = String(sessionUser.user_metadata?.last_name || '').trim();
-    const metadataFullName = String(sessionUser.user_metadata?.full_name || '').trim();
+    const metadataFullName = String(sessionUser.user_metadata?.full_name || sessionUser.user_metadata?.name || '').trim();
     const emailLocalPart = (sessionUser.email || '').split('@')[0].replace(/[._-]+/g, ' ').trim();
-    const fullNameParts = metadataFullName.split(/\s+/).filter(Boolean);
-    const firstName = (metadataFirstName || fullNameParts[0] || emailLocalPart || 'Mundivo').trim();
+    // Older registrations sent the whole name in `first_name`. Split it when
+    // no explicit last name exists so profiles never store "Farai Nyoni" as
+    // the first name and a placeholder as the last name.
+    const nameSource = metadataFullName || metadataFirstName || emailLocalPart || 'Mundivo';
+    const nameParts = nameSource.split(/\s+/).filter(Boolean);
+    const firstName = (metadataFirstName && !metadataFirstName.includes(' ')
+      ? metadataFirstName
+      : nameParts[0] || emailLocalPart || 'Mundivo').trim();
     const lastName = (
-      metadataLastName ||
-      fullNameParts.slice(1).join(' ') ||
-      (role === 'investor' ? 'Investor' : 'Farmer')
+      metadataLastName
+      || (metadataFirstName.includes(' ') && !metadataFullName ? nameParts.slice(1).join(' ') : '')
+      || nameParts.slice(1).join(' ')
+      || (role === 'investor' ? 'Investor' : 'Farmer')
     ).trim();
+    return { role, firstName, lastName };
+  };
+
+  const createSupabaseProfile = async (sessionUser: import('@supabase/supabase-js').User): Promise<void> => {
+    const { role, firstName, lastName } = buildProfileDefaults(sessionUser);
+    // ON CONFLICT DO NOTHING: a profile that already exists must never lose its
+    // role, onboarding status or suspension state because a second request
+    // raced this insert.
     const { error } = await supabase.from('profiles').upsert({
       id: sessionUser.id,
       role,
@@ -818,7 +876,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       last_name: lastName,
       onboarding_completed: false,
       is_active: true,
-    }, { onConflict: 'id' });
+    }, { onConflict: 'id', ignoreDuplicates: true });
     if (error) {
       console.error('Supabase profile creation failed:', {
         userId: sessionUser.id,
@@ -829,6 +887,40 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       });
       throw error;
     }
+  };
+
+  /**
+   * Repair only fields that are genuinely absent. Existing roles, names,
+   * onboarding flags and suspension flags are never overwritten.
+   */
+  const repairSupabaseProfile = async (
+    sessionUser: import('@supabase/supabase-js').User,
+    profile: SupabaseProfile,
+  ): Promise<SupabaseProfile> => {
+    const { role, firstName, lastName } = buildProfileDefaults(sessionUser);
+    const updates: Record<string, unknown> = {};
+    if (!String(profile.role || '').trim()) updates.role = role;
+    if (!String(profile.first_name || '').trim()) updates.first_name = firstName;
+    if (!String(profile.last_name || '').trim()) updates.last_name = lastName;
+    if (Object.keys(updates).length === 0) return profile;
+
+    const { error } = await supabase
+      .from('profiles')
+      .update(updates)
+      .eq('id', sessionUser.id);
+
+    if (error) {
+      // A repair failure must not sign the user out. The in-memory profile
+      // still receives the metadata-derived defaults below.
+      console.warn('Supabase profile repair was rejected:', {
+        userId: sessionUser.id,
+        code: error.code,
+        message: error.message,
+      });
+      return { ...profile, ...updates } as SupabaseProfile;
+    }
+
+    return { ...profile, ...updates } as SupabaseProfile;
   };
 
   const getSupabaseProfile = async (sessionUser: import('@supabase/supabase-js').User): Promise<SupabaseProfile | null> => {
@@ -865,7 +957,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         console.error(error.message);
         throw error;
       }
-      return profile;
+      return repairSupabaseProfile(sessionUser, profile);
     })();
 
     profileSyncs.current.set(sessionUser.id, sync);
@@ -968,8 +1060,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       return;
     }
 
-    const role: UserRole = profile.role === 'admin' || profile.role === 'investor' || profile.role === 'buyer'
-      ? profile.role
+    const profileRole = String(profile.role || '').trim().toLowerCase();
+    // Never derive an administrator (or otherwise privileged) role from
+    // user metadata. The profile row is authoritative for admin/buyer, and
+    // metadata can only restore a self-service role when the row is blank.
+    const metadataRole = normalizeSelfServiceRole(sessionUser.user_metadata?.role) || '';
+    const resolvedRole = profileRole || metadataRole;
+    const role: UserRole = resolvedRole === 'admin' || resolvedRole === 'investor' || resolvedRole === 'buyer'
+      ? resolvedRole
       : 'farmer';
     const metadata = sessionUser.user_metadata || {};
     const name = String(metadata.full_name || metadata.name || '').trim()
@@ -1030,6 +1128,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     // avoids routing from a stale localStorage/React state value on new devices.
     setOnboardingStatus((previous) => ({ ...previous, [user.id]: onboardingComplete }));
     completeAuthentication(user, onboardingComplete, destination);
+
+    if (pendingSignupConfirmationRef.current) {
+      pendingSignupConfirmationRef.current = false;
+      clearPendingAuthFlow();
+      showToast('Email confirmed. Welcome to Mundivo.', 'success');
+    }
   };
 
   const beginAuthLoad = (sessionUser: import('@supabase/supabase-js').User): Promise<void> => {
@@ -1060,6 +1164,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         if (authGenerationRef.current === generation) {
           console.warn('Unable to synchronize Supabase user:', error);
           isAuthenticatedRef.current = false;
+          pendingSignupConfirmationRef.current = false;
           showToast('We could not verify your account profile. Your account has not been treated as missing data. Please refresh or try signing in again.', 'error');
         }
       })
@@ -1085,17 +1190,63 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     mountedRef.current = true;
     initialSessionHandledRef.current = false;
 
-    // Password-recovery links land here as /?code=...&type=recovery. supabase-js
-    // strips the one-time `code` after exchanging it but keeps `type=recovery`,
-    // and its PASSWORD_RECOVERY event can fire before this effect subscribes
-    // (the client auto-initializes at module load). Detect the flow from the URL
-    // so the "Set new password" form always opens.
+    // Supabase redirects email links back here with `?code=...` (PKCE) and
+    // errors as `?error=...`. PKCE callbacks do not preserve the email link's
+    // `type` marker, so combine the URL with the flow this browser started.
+    // `?token_hash=...&type=...` is also supported for the cross-device
+    // confirmation template documented in docs/AUTHENTICATION.md.
+    const pendingAuthFlow = readPendingAuthFlow();
+    const recentPendingAuthFlow = pendingAuthFlow
+      && Date.now() - pendingAuthFlow.startedAt < 24 * 60 * 60 * 1000
+      ? pendingAuthFlow
+      : null;
+    let emailOtpTokenHash: string | null = null;
+    let emailOtpType: string | null = null;
+
     if (typeof window !== 'undefined') {
-      const params = new URLSearchParams(window.location.search);
-      const flowType = params.get('type') ?? new URLSearchParams(window.location.hash.slice(1)).get('type');
-      if (flowType === 'recovery') {
+      const query = new URLSearchParams(window.location.search);
+      const hash = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+      const readParam = (key: string) => query.get(key) ?? hash.get(key);
+      const flowType = readParam('type');
+      const errorCode = readParam('error_code');
+      const errorDescription = readParam('error_description') ?? readParam('error');
+      const code = readParam('code');
+      const accessToken = readParam('access_token');
+      const tokenHash = readParam('token_hash');
+      const hasCallback = Boolean(code || accessToken || tokenHash);
+      const isRecoveryCallback = flowType === 'recovery'
+        || (hasCallback && pendingAuthFlow?.flow === 'recovery');
+      const isSignupCallback = flowType === 'signup'
+        || flowType === 'email'
+        || (hasCallback && pendingAuthFlow?.flow === 'signup');
+
+      if (errorCode || errorDescription) {
+        clearPendingAuthFlow();
+        pendingSignupConfirmationRef.current = false;
+        const description = (errorDescription || '').replace(/\+/g, ' ').trim();
+        if (errorCode === 'otp_expired' || /expired|already used|invalid/i.test(description)) {
+          showToast('That email link has expired or was already used. Request a new one and try again.', 'error');
+        } else {
+          showToast('We could not verify that email link. Please request a new one and try again.', 'error');
+        }
+        if (isSignupCallback || isRecoveryCallback) setIsAuthModalOpen(true);
+      } else if (isRecoveryCallback) {
         setIsPasswordRecovery(true);
         setIsAuthModalOpen(true);
+      } else if (isSignupCallback && hasCallback) {
+        // Hold the success toast until the callback has actually produced a
+        // session; a stale or reused link must not look successful.
+        pendingSignupConfirmationRef.current = true;
+      }
+
+      if (
+        !errorCode
+        && !errorDescription
+        && tokenHash
+        && (flowType === 'signup' || flowType === 'email' || flowType === 'recovery')
+      ) {
+        emailOtpTokenHash = tokenHash;
+        emailOtpType = flowType;
       }
     }
 
@@ -1103,6 +1254,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (!active) return;
 
       if (event === 'PASSWORD_RECOVERY') {
+        clearPendingAuthFlow();
+        pendingSignupConfirmationRef.current = false;
         setIsPasswordRecovery(true);
         setIsAuthModalOpen(true);
       }
@@ -1127,12 +1280,44 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         initialSessionHandledRef.current = true;
         setTimeout(() => {
           if (!active) return;
+          // A token-hash confirmation is still being verified. Its own
+          // completion path owns the initial state and loading flag.
+          if (emailOtpInFlightRef.current) return;
+          // The token-hash link was already verified; its completion path has
+          // established the session and this snapshot may predate it.
+          if (emailOtpHandledRef.current) return;
           const restore = session
-            ? beginAuthLoad(session.user)
+            ? Promise.resolve().then(() => {
+                // supabase-js can exchange a PKCE callback before this effect
+                // subscribes and strip `?code=...` from the URL. Use the flow
+                // marker this browser stored to recover the callback intent.
+                if (recentPendingAuthFlow?.flow === 'recovery') {
+                  setIsPasswordRecovery(true);
+                  setIsAuthModalOpen(true);
+                } else if (recentPendingAuthFlow?.flow === 'signup') {
+                  // The callback already produced a session, so confirm the
+                  // outcome now. Depending on handleAuthUser here would race
+                  // with a SIGNED_IN restore that may finish first.
+                  pendingSignupConfirmationRef.current = false;
+                  clearPendingAuthFlow();
+                  showToast('Email confirmed. Welcome to Mundivo.', 'success');
+                }
+                return beginAuthLoad(session.user);
+              })
             : Promise.resolve().then(() => {
                 // A newer SIGNED_IN restore may already be in flight. Do not
                 // let the initial null snapshot clobber it.
                 if (authLoadRef.current) return;
+                // The confirmation code could not be exchanged in this browser
+                // (for example, the link was opened in a different browser from
+                // the one used to register). Explain it instead of leaving the
+                // user silently signed out.
+                if (pendingSignupConfirmationRef.current) {
+                  pendingSignupConfirmationRef.current = false;
+                  clearPendingAuthFlow();
+                  showToast('We could not finish confirming your email in this browser. Open the confirmation link in the browser where you registered, or request a new confirmation email.', 'error');
+                  setIsAuthModalOpen(true);
+                }
                 // A fresh page load with no session should not wipe unrelated
                 // cached/demo content. A real sign-out or account switch does.
                 if (activeUserIdRef.current || isAuthenticatedRef.current) {
@@ -1156,6 +1341,78 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         }, 0);
       }
     });
+
+    if (emailOtpTokenHash && emailOtpType) {
+      emailOtpInFlightRef.current = true;
+      const otpType = emailOtpType;
+      void supabase.auth.verifyOtp({
+        token_hash: emailOtpTokenHash,
+        type: otpType as import('@supabase/supabase-js').EmailOtpType,
+      })
+        .then(async ({ data, error }) => {
+          if (!active) return;
+
+          // The token is single-use. Remove it from the address bar so a
+          // refresh cannot replay an already-consumed link.
+          const url = new URL(window.location.href);
+          url.searchParams.delete('token_hash');
+          url.searchParams.delete('type');
+          if (url.hash) {
+            const hashParams = new URLSearchParams(url.hash.replace(/^#/, ''));
+            hashParams.delete('token_hash');
+            hashParams.delete('type');
+            url.hash = hashParams.toString() ? `#${hashParams.toString()}` : '';
+          }
+          window.history.replaceState(window.history.state, '', url.toString());
+
+          if (error) {
+            pendingSignupConfirmationRef.current = false;
+            clearPendingAuthFlow();
+            const description = describeAuthError(
+              error,
+              otpType === 'recovery' ? 'update-password' : 'signup',
+            );
+            console.error('Mundivo email link verification failed:', redactAuthDiagnostic(description.detail));
+            showToast(description.message, 'error');
+            setIsAuthModalOpen(true);
+
+            // An expired or reused link must not discard a session that was
+            // already valid before the user clicked it.
+            const existing = await supabase.auth.getSession().catch(() => null);
+            const existingSession = existing?.data.session;
+            if (active && existingSession) await beginAuthLoad(existingSession.user);
+            return;
+          }
+
+          emailOtpHandledRef.current = true;
+
+          if (otpType === 'recovery') {
+            setIsPasswordRecovery(true);
+            setIsAuthModalOpen(true);
+          } else {
+            // Confirm the outcome from this completion path instead of relying
+            // on handleAuthUser: SIGNED_IN can complete the profile load before
+            // this promise resolves, which would leave the toast pending.
+            pendingSignupConfirmationRef.current = false;
+            clearPendingAuthFlow();
+            showToast('Email confirmed. Welcome to Mundivo.', 'success');
+          }
+
+          if (data.session) await beginAuthLoad(data.session.user);
+        })
+        .catch((error) => {
+          if (!active) return;
+          pendingSignupConfirmationRef.current = false;
+          clearPendingAuthFlow();
+          console.warn('Unable to verify the email confirmation link:', error);
+          showToast('We could not verify that email link. Please request a new one and try again.', 'error');
+          setIsAuthModalOpen(true);
+        })
+        .finally(() => {
+          emailOtpInFlightRef.current = false;
+          if (active) setIsAuthInitializing(false);
+        });
+    }
 
     return () => {
       active = false;
@@ -1297,6 +1554,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     } catch (error) {
       console.warn('Supabase sign-out failed; clearing the local account state anyway:', error);
     } finally {
+      clearPendingAuthFlow();
       endAuthenticatedSession();
       showToast('You have been signed out securely.', 'info');
     }
@@ -1410,7 +1668,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (!user) return { success: false, error: 'Sign in as a farmer to create a group project.' };
 
       const profile = await ensureSupabaseProfile(user);
-      if (profile.role !== 'farmer') {
+      if (String(profile.role || '').trim().toLowerCase() !== 'farmer') {
         return { success: false, error: 'Only farmers can create group projects.' };
       }
 
@@ -1488,7 +1746,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (!user) return { success: false, error: 'Sign in to make an investment commitment.' };
 
       const profile = await ensureSupabaseProfile(user);
-      if (profile.role !== 'investor') {
+      if (String(profile.role || '').trim().toLowerCase() !== 'investor') {
         return { success: false, error: 'Only investors can make investment commitments.' };
       }
 
@@ -1706,7 +1964,24 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       badge ? `Granted badge: ${badge}` : undefined
     );
 
-    showToast(`Verification status for ${userName} was updated in this admin session only; it is not yet persisted to the account database.`, 'info');
+    // Persist the trusted verification state when the database schema supports it.
+    // A rejected write is reported without reverting the responsive admin view.
+    void supabase
+      .from('profiles')
+      .update({
+        verification_status: status,
+        is_verified: status === 'verified',
+        verification_badge: badge || null,
+      })
+      .eq('id', userId)
+      .then(({ error }) => {
+        if (error) {
+          console.warn('Verification status could not be persisted:', error.message);
+          showToast(`Verification for ${userName} was updated in this admin session, but the database rejected the change.`, 'warning');
+          return;
+        }
+        showToast(`Verification status for ${userName} is now ${status.toUpperCase()}.`, status === 'verified' ? 'success' : 'info');
+      });
   };
 
   // Swipe Handler
@@ -1857,59 +2132,195 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     showToast('Refreshed investor cards deck', 'info');
   };
 
-  // Add Product
-  const addProduct = (productData: Omit<Product, 'id' | 'createdAt'>) => {
-    if (!requireAuth('list a product on the marketplace')) return;
-    if (currentUser.role !== 'farmer') {
-      showToast('Only farmer accounts can list marketplace products.', 'warning');
-      return;
+  const refreshProducts = async (): Promise<void> => {
+    if (productsRefreshInFlightRef.current) {
+      return productsRefreshInFlightRef.current;
     }
-    const newProduct: Product = {
-      ...productData,
-      id: `prod_${Date.now()}`,
-      createdAt: new Date().toISOString().split('T')[0],
-    };
-    setProducts(prev => [newProduct, ...prev]);
-    showToast(`Published "${newProduct.name}" to Farm Marketplace!`, 'success');
 
-    // Best-effort persistence to the Supabase `products` table. A failure
-    // (missing grant, offline, or RLS) never blocks the farmer from listing —
-    // the record simply remains device-local until server sync is available.
-    void supabase
-      .from('products')
-      .insert({
-        farmer_id: currentUser.id,
-        name: newProduct.name,
-        category: newProduct.category,
-        price: Number(newProduct.pricePerUnit ?? newProduct.price ?? 0) || 0,
-        unit: newProduct.unit,
-        quantity: Number(newProduct.quantityAvailable ?? 0) || 0,
-        description: newProduct.description || '',
-        image_url: newProduct.images && newProduct.images.length > 0 ? newProduct.images[0] : null,
-      })
-      .then(({ error }) => {
-        if (error) {
-          console.warn('Marketplace product sync to Supabase failed:', error.message);
-          showToast('This listing is saved on this device only — server sync is unavailable right now.', 'info');
-        }
-      });
+    const refresh = (async () => {
+      setProductsLoadState('loading');
+      setProductsLoadError(null);
+
+      try {
+        const { data, error } = await supabase
+          .from('products')
+          .select('*')
+          .order('created_at', { ascending: false });
+
+        if (error) throw error;
+
+        const mapped = (data || [])
+          .map((row) => mapProductRow(row as Record<string, unknown>))
+          .filter((product): product is Product => product !== null);
+
+        setProducts(mapped);
+        writeCachedJson('farmvest_products', mapped);
+        setProductsLoadState('loaded');
+        setProductsLoadError(null);
+      } catch (error) {
+        const message = error instanceof Error
+          ? error.message
+          : 'We could not load shared marketplace listings. Showing cached listings instead.';
+        console.warn('Marketplace product sync from Supabase failed:', message);
+        setProductsLoadState('error');
+        setProductsLoadError(message);
+      } finally {
+        productsRefreshInFlightRef.current = null;
+      }
+    })();
+
+    productsRefreshInFlightRef.current = refresh;
+    return refresh;
   };
 
-  const deleteProduct = (productId: string) => {
-    const product = products.find((item) => item.id === productId);
-    if (!product || product.farmerId !== currentUser.id) return;
-    setProducts((prev) => prev.filter((item) => item.id !== productId));
-    showToast(`Removed "${product.name}" from the marketplace.`, 'info');
+  const refreshDiscoveryProfiles = async (options?: { search?: string; role?: 'all' | 'farmer' | 'investor' }): Promise<void> => {
+    if (discoveryRefreshInFlightRef.current) {
+      return discoveryRefreshInFlightRef.current;
+    }
 
-    // Best-effort mirror of the deletion; failures never resurrect the local listing.
-    void supabase
-      .from('products')
-      .delete()
-      .eq('id', productId)
-      .eq('farmer_id', currentUser.id)
-      .then(({ error }) => {
-        if (error) console.warn('Marketplace product delete sync failed:', error.message);
+    const refresh = (async () => {
+      setDiscoveryLoadState('loading');
+      setDiscoveryLoadError(null);
+
+      try {
+        const { data, error } = await supabase.rpc('discover_profiles', {
+          search_query: options?.search || '',
+          role_filter: options?.role || 'all',
+        });
+
+        if (error) throw error;
+
+        const mapped = (data || [])
+          .map((row) => mapDiscoveryProfile(row as DiscoveryProfileRow))
+          .filter((user): user is User => user !== null);
+
+        setDiscoveredUsers(mapped);
+        setDiscoveryLoadState('loaded');
+        setDiscoveryLoadError(null);
+      } catch (error) {
+        const message = error instanceof Error
+          ? error.message
+          : 'We could not load shared user profiles.';
+        console.warn('Profile discovery from Supabase failed:', message);
+        setDiscoveryLoadState('error');
+        setDiscoveryLoadError(message);
+        setDiscoveredUsers([]);
+      } finally {
+        discoveryRefreshInFlightRef.current = null;
+      }
+    })();
+
+    discoveryRefreshInFlightRef.current = refresh;
+    return refresh;
+  };
+
+  // Add Product
+  const addProduct = async (productData: Omit<Product, 'id' | 'createdAt'>): Promise<{ success: boolean; error?: string; product?: Product }> => {
+    if (!requireAuth('list a product on the marketplace')) {
+      return { success: false, error: 'Authentication is required.' };
+    }
+    if (currentUser.role !== 'farmer') {
+      showToast('Only farmer accounts can list marketplace products.', 'warning');
+      return { success: false, error: 'Only farmer accounts can list marketplace products.' };
+    }
+
+    const insertPayload = {
+      farmer_id: currentUser.id,
+      farmer_name: productData.farmerName || currentUser.name,
+      farmer_avatar: productData.farmerAvatar || currentUser.avatar,
+      farmer_verified: Boolean(productData.farmerVerified),
+      farm_name: productData.farmName || null,
+      name: productData.name.trim(),
+      category: productData.category,
+      description: productData.description.trim(),
+      price: Number(productData.pricePerUnit ?? productData.price ?? 0) || 0,
+      price_per_unit: Number(productData.pricePerUnit ?? productData.price ?? 0) || 0,
+      currency: productData.currency || 'USD',
+      unit: productData.unit,
+      quantity_available: Number(productData.quantityAvailable ?? 0) || 0,
+      minimum_order_quantity: productData.minimumOrderQuantity ?? productData.minimumOrder ?? null,
+      minimum_order: productData.minimumOrder ?? productData.minimumOrderQuantity ?? null,
+      location: productData.location.trim(),
+      province: productData.province || null,
+      images: Array.isArray(productData.images) ? productData.images.filter(Boolean) : [],
+      harvest_date: productData.harvestDate || null,
+      organic: Boolean(productData.organic),
+      delivery_options: Array.isArray(productData.deliveryOptions) ? productData.deliveryOptions.filter(Boolean) : [],
+      status: productData.status || 'available',
+      availability_status: productData.availabilityStatus || productData.status || 'in_stock',
+      contact_preference: productData.contactPreference || null,
+      delivery_available: Boolean(productData.deliveryAvailable),
+    };
+
+    try {
+      const { data, error } = await supabase
+        .from('products')
+        .insert(insertPayload)
+        .select()
+        .single();
+
+      if (error) throw error;
+
+      const product = mapProductRow(data as Record<string, unknown>);
+      if (!product) {
+        throw new Error('The marketplace listing was saved, but its response could not be read.');
+      }
+
+      setProducts((prev) => {
+        const next = [product, ...prev.filter((item) => item.id !== product.id)];
+        writeCachedJson('farmvest_products', next);
+        return next;
       });
+      showToast(`Published "${product.name}" to Farm Marketplace!`, 'success');
+      return { success: true, product };
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'We could not save this listing to the shared marketplace.';
+      console.warn('Marketplace product sync to Supabase failed:', message);
+      showToast('This listing was not saved to the shared marketplace. Please check your connection and try again.', 'error');
+      return { success: false, error: message };
+    }
+  };
+
+  const deleteProduct = async (productId: string): Promise<{ success: boolean; error?: string }> => {
+    const product = products.find((item) => item.id === productId);
+    if (!product) {
+      return { success: false, error: 'That listing could not be found.' };
+    }
+    if (product.farmerId !== currentUser.id && currentRole !== 'admin') {
+      showToast('You can only remove your own marketplace listings.', 'warning');
+      return { success: false, error: 'You can only remove your own marketplace listings.' };
+    }
+
+    // Local-only records are not backed by Supabase and can be removed locally.
+    if (productId.startsWith('prod_')) {
+      setProducts((prev) => prev.filter((item) => item.id !== productId));
+      writeCachedJson('farmvest_products', products.filter((item) => item.id !== productId));
+      showToast(`Removed "${product.name}" from this device.`, 'info');
+      return { success: true };
+    }
+
+    try {
+      const { error } = await supabase
+        .from('products')
+        .delete()
+        .eq('id', productId)
+        .eq('farmer_id', currentUser.id);
+
+      if (error) throw error;
+
+      setProducts((prev) => {
+        const next = prev.filter((item) => item.id !== productId);
+        writeCachedJson('farmvest_products', next);
+        return next;
+      });
+      showToast(`Removed "${product.name}" from the marketplace.`, 'info');
+      return { success: true };
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'We could not remove this listing from the shared marketplace.';
+      console.warn('Marketplace product delete sync failed:', message);
+      showToast('This listing was not removed from the shared marketplace. Please try again.', 'error');
+      return { success: false, error: message };
+    }
   };
 
   // Create Product Inquiry
@@ -2289,7 +2700,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     try {
       const profile = await ensureSupabaseProfile(user);
       if (!isCurrentSave()) return { success: false, error: 'Your account session changed. Please try saving again.' };
-      if (profile.role !== 'farmer') {
+      if (String(profile.role || '').trim().toLowerCase() !== 'farmer') {
         return fail('Only farmer accounts can save farm details.');
       }
 
@@ -2511,6 +2922,42 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       return fail(FARM_PROFILE_SAVE_ERROR);
     } finally {
       farmSaveInFlightRef.current = false;
+    }
+  };
+
+  const saveInvestorProfile = async (profileData: {
+    investmentInterests: string[];
+    preferredRegions: string[];
+    minimumInvestment: number;
+    maximumInvestment: number;
+    riskPreference: string;
+    bio: string;
+  }): Promise<{ success: boolean; error?: string }> => {
+    if (!requireAuth('save investor preferences')) return { success: false, error: 'Authentication is required.' };
+    if (currentUser.role !== 'investor') {
+      showToast('Only investor accounts can save investor preferences.', 'warning');
+      return { success: false, error: 'Only investor accounts can save investor preferences.' };
+    }
+
+    try {
+      const { error } = await supabase.from('investor_profiles').upsert({
+        user_id: currentUser.id,
+        investment_interests: profileData.investmentInterests,
+        preferred_regions: profileData.preferredRegions,
+        minimum_investment: profileData.minimumInvestment,
+        maximum_investment: profileData.maximumInvestment,
+        risk_preference: profileData.riskPreference,
+        bio: profileData.bio,
+        updated_at: new Date().toISOString(),
+      }, { onConflict: 'user_id' });
+
+      if (error) throw error;
+      return { success: true };
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'We could not save your investor preferences.';
+      console.warn('Investor profile sync to Supabase failed:', message);
+      showToast('Investor preferences were not saved. Please try again.', 'error');
+      return { success: false, error: message };
     }
   };
 
@@ -2911,7 +3358,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   };
 
-  // Farm AI Chat via Server Gemini Endpoint
+  // Mundi Chat via Server Gemini Endpoint
   const sendAiMessage = async (message: string, imageBase64?: string) => {
     if (!message && !imageBase64) return;
 
@@ -2929,12 +3376,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     try {
       // `/api/ai/chat` is served by server.ts in local development and is
       // rewritten to the farm-ai-chat Netlify function in the static
-      // deployment. Native Android builds must set VITE_AI_CHAT_URL to the
+      // deployment. Installed Android, iOS and desktop builds must use the
       // deployed function/API URL because their origin is the device shell.
       const configuredAiEndpoint = String(import.meta.env.VITE_AI_CHAT_URL || '').trim();
       const endpoint = configuredAiEndpoint || (
-        Capacitor.isNativePlatform()
-          ? 'https://farnivo.netlify.app/api/ai/chat'
+        isInstalledApp
+          ? `${MUNDIVO_WEB_ORIGIN}/api/ai/chat`
           : '/api/ai/chat'
       );
       const response = await fetch(endpoint, {
@@ -2968,11 +3415,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
       setAiMessages(prev => [...prev, aiReply]);
     } catch (error) {
-      console.error('Farm AI chat failed:', error);
+      console.error('Mundi chat failed:', error);
       const fallbackReply: FarmAIChatMessage = {
         id: `ai_err_${Date.now()}`,
         sender: 'ai',
-        text: `### 🌾 Farm AI Notice\n\nI encountered a network delay while connecting to the agronomy server. However, here is our standard guidance:\n\n1. Ensure continuous crop scouting for foliar pests (Fall armyworm, red spider mites).\n2. Verify soil moisture at 10-15cm root depth before fertilizer top-dressing.\n3. Consult your local Agritex officer or contact verified farmers in the Farm Market for certified inputs.`,
+        text: `### 🌾 Mundi Notice\n\nI encountered a network delay while connecting to the agronomy server. However, here is our standard guidance:\n\n1. Ensure continuous crop scouting for foliar pests (Fall armyworm, red spider mites).\n2. Verify soil moisture at 10-15cm root depth before fertilizer top-dressing.\n3. Consult your local Agritex officer or contact verified farmers in the Farm Market for certified inputs.`,
         timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       };
       setAiMessages(prev => [...prev, fallbackReply]);
@@ -2986,12 +3433,37 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       {
         id: `ai_reset_${Date.now()}`,
         sender: 'ai',
-        text: 'Chat history cleared. How can Farm AI assist your farming operation today?',
+        text: 'Chat history cleared. How can Mundi assist your farming operation today?',
         timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       },
     ]);
-    showToast('Farm AI chat history cleared', 'info');
+    showToast('Mundi chat history cleared', 'info');
   };
+
+  useEffect(() => {
+    const discoveredInvestors = discoveredUsers.filter((user) => user.role === 'investor');
+    if (discoveredInvestors.length === 0) return;
+
+    setInvestorCards(discoveredInvestors.map((user) => ({
+      id: `discovered-investor-${user.id}`,
+      userId: user.id,
+      name: user.name,
+      avatar: user.avatar,
+      location: user.city,
+      category: 'Investor',
+      investmentRange: 'Not specified',
+      minInvestment: 0,
+      maxInvestment: 0,
+      description: user.bio || 'Mundivo investor profile.',
+      verified: user.verified,
+      preferredSectors: [],
+    })));
+  }, [discoveredUsers]);
+
+  useEffect(() => {
+    void refreshProducts();
+    void refreshDiscoveryProfiles();
+  }, [isAuthenticated]);
 
   return (
     <AppContext.Provider
@@ -3044,6 +3516,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         isPledgeModalOpen,
         setIsPledgeModalOpen,
         products,
+        productsLoadState,
+        productsLoadError,
+        refreshProducts,
+        discoveredUsers,
+        discoveryLoadState,
+        discoveryLoadError,
+        refreshDiscoveryProfiles,
         addProduct,
         deleteProduct,
         inquiries,
@@ -3077,7 +3556,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         farmerProfileLoadError,
         retryFarmerProfileLoad,
         saveFarmerProfile,
-        farmerDocuments,
+        saveInvestorProfile,        farmerDocuments,
         farmerDocumentsLoadState,
         farmerDocumentsLoadError,
         refreshFarmerDocuments,

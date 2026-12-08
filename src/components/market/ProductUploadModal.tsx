@@ -6,6 +6,7 @@ import { ProductCategory } from '../../types';
 export const ProductUploadModal: React.FC = () => {
   const { isProductUploadOpen, setIsProductUploadOpen, addProduct, currentUser } = useApp();
 
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [name, setName] = useState('');
   const [category, setCategory] = useState<ProductCategory>('Grains & Cereals');
   const [description, setDescription] = useState('');
@@ -28,7 +29,7 @@ export const ProductUploadModal: React.FC = () => {
 
   if (!isProductUploadOpen) return null;
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const nextErrors: Record<string, string> = {};
     if (!name.trim()) nextErrors.name = 'Enter a product or crop name.';
@@ -44,29 +45,39 @@ export const ProductUploadModal: React.FC = () => {
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0) return;
 
-    addProduct({
-      farmerId: currentUser.id,
-      farmerName: currentUser.name,
-      farmerAvatar: currentUser.avatar,
-      farmerVerified: true,
-      name,
-      category,
-      description,
-      pricePerUnit: Number(pricePerUnit),
-      currency,
-      unit,
-      quantityAvailable: Number(quantityAvailable),
-      minimumOrderQuantity,
-      location,
-      harvestDate,
-      organic,
-      images: [imageUrl],
-      deliveryOptions: ['Farm Pickup', 'Transporter Arranged (Harare / Bulawayo)'],
-      status: 'available',
-    });
+    setIsSubmitting(true);
+    try {
+      const result = await addProduct({
+        farmerId: currentUser.id,
+        farmerName: currentUser.name,
+        farmerAvatar: currentUser.avatar,
+        farmerVerified: true,
+        name,
+        category,
+        description,
+        pricePerUnit: Number(pricePerUnit),
+        currency,
+        unit,
+        quantityAvailable: Number(quantityAvailable),
+        minimumOrderQuantity,
+        location,
+        harvestDate,
+        organic,
+        images: [imageUrl],
+        deliveryOptions: ['Farm Pickup', 'Transporter Arranged (Harare / Bulawayo)'],
+        status: 'available',
+      });
 
-    setIsProductUploadOpen(false);
-    setErrors({});
+      if (!result.success) {
+        setErrors((prev) => ({ ...prev, submit: result.error || 'We could not save this listing.' }));
+        return;
+      }
+
+      setIsProductUploadOpen(false);
+      setErrors({});
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   const handleImageChange = (file: File | undefined) => {
@@ -90,15 +101,15 @@ export const ProductUploadModal: React.FC = () => {
   return (
     <div
       id="product-upload-modal-overlay"
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/70 backdrop-blur-xs overflow-y-auto"
+      className="ui-modal-overlay"
     >
       <div
         id="product-upload-card"
         className="w-full max-w-xl bg-white rounded-[32px] shadow-2xl border border-gray-200 overflow-hidden my-4 animate-in fade-in zoom-in-95 duration-200"
       >
-        <div className="flex items-center justify-between px-6 py-5 border-b border-white/10 bg-[#1B4332] text-white">
+        <div className="flex items-center justify-between px-6 py-5 border-b border-white/10 bg-[#1B3C2B] text-white">
           <div className="flex items-center gap-2.5">
-            <Package size={22} className="text-[#E9EDC9]" />
+            <Package size={22} className="text-[#E5E0CE]" />
             <h3 className="text-lg font-black">List Agricultural Produce</h3>
           </div>
           <button
@@ -124,7 +135,7 @@ export const ProductUploadModal: React.FC = () => {
                 onChange={(e) => setName(e.target.value)}
                 onBlur={() => setErrors((prev) => ({ ...prev, name: '' }))}
                 placeholder="e.g. Grade A White Non-GMO Maize"
-                className="w-full px-4 py-2.5 rounded-xl border border-gray-200 bg-[#F8F9F4] text-stone-900 font-bold focus:bg-white focus:ring-2 focus:ring-[#1B4332] focus:outline-hidden"
+                className="w-full px-4 py-2.5 rounded-xl border border-gray-200 bg-[#F7F2E7] text-stone-900 font-bold focus:bg-white focus:ring-2 focus:ring-[#1B3C2B] focus:outline-hidden"
               />
               {fieldError('name')}
             </div>
@@ -137,7 +148,7 @@ export const ProductUploadModal: React.FC = () => {
                 id="produce-category-select"
                 value={category}
                 onChange={(e) => setCategory(e.target.value as ProductCategory)}
-                className="w-full px-4 py-2.5 rounded-xl border border-gray-200 bg-[#F8F9F4] text-stone-900 font-bold focus:bg-white focus:ring-2 focus:ring-[#1B4332] focus:outline-hidden"
+                className="w-full px-4 py-2.5 rounded-xl border border-gray-200 bg-[#F7F2E7] text-stone-900 font-bold focus:bg-white focus:ring-2 focus:ring-[#1B3C2B] focus:outline-hidden"
               >
                 <option value="Grains & Cereals">Grains & Cereals (Maize, Wheat, Sorghum)</option>
                 <option value="Horticulture & Vegetables">Horticulture & Vegetables (Tomatoes, Cabbage)</option>
@@ -161,7 +172,7 @@ export const ProductUploadModal: React.FC = () => {
                 min={1}
                 value={pricePerUnit}
                 onChange={(e) => setPricePerUnit(e.target.value === '' ? '' : Number(e.target.value))}
-                className="w-full px-3 py-2.5 rounded-xl border border-gray-200 bg-[#F8F9F4] text-[#1B4332] focus:bg-white focus:ring-2 focus:ring-[#1B4332] focus:outline-hidden font-black"
+                className="w-full px-3 py-2.5 rounded-xl border border-gray-200 bg-[#F7F2E7] text-[#1B3C2B] focus:bg-white focus:ring-2 focus:ring-[#1B3C2B] focus:outline-hidden font-black"
               />
               {fieldError('price')}
             </div>
@@ -174,7 +185,7 @@ export const ProductUploadModal: React.FC = () => {
                 id="produce-unit-select"
                 value={unit}
                 onChange={(e) => setUnit(e.target.value)}
-                className="w-full px-3 py-2.5 rounded-xl border border-gray-200 bg-[#F8F9F4] text-stone-900 font-bold focus:bg-white focus:ring-2 focus:ring-[#1B4332] focus:outline-hidden"
+                className="w-full px-3 py-2.5 rounded-xl border border-gray-200 bg-[#F7F2E7] text-stone-900 font-bold focus:bg-white focus:ring-2 focus:ring-[#1B3C2B] focus:outline-hidden"
               >
                 <option value="tonne">Tonne (MT)</option>
                 <option value="50kg bag">50kg Bag</option>
@@ -195,7 +206,7 @@ export const ProductUploadModal: React.FC = () => {
                 min={1}
                 value={quantityAvailable}
                 onChange={(e) => setQuantityAvailable(e.target.value === '' ? '' : Number(e.target.value))}
-                className="w-full px-3 py-2.5 rounded-xl border border-gray-200 bg-[#F8F9F4] text-stone-900 font-bold focus:bg-white focus:ring-2 focus:ring-[#1B4332] focus:outline-hidden"
+                className="w-full px-3 py-2.5 rounded-xl border border-gray-200 bg-[#F7F2E7] text-stone-900 font-bold focus:bg-white focus:ring-2 focus:ring-[#1B3C2B] focus:outline-hidden"
               />
               {fieldError('quantity')}
             </div>
@@ -213,7 +224,7 @@ export const ProductUploadModal: React.FC = () => {
                 value={location}
                 onChange={(e) => setLocation(e.target.value)}
                 placeholder="District, Province"
-                className="w-full px-4 py-2.5 rounded-xl border border-gray-200 bg-[#F8F9F4] text-stone-900 font-bold focus:bg-white focus:ring-2 focus:ring-[#1B4332] focus:outline-hidden"
+                className="w-full px-4 py-2.5 rounded-xl border border-gray-200 bg-[#F7F2E7] text-stone-900 font-bold focus:bg-white focus:ring-2 focus:ring-[#1B3C2B] focus:outline-hidden"
               />
               {fieldError('location')}
             </div>
@@ -228,7 +239,7 @@ export const ProductUploadModal: React.FC = () => {
                 value={harvestDate}
                 onChange={(e) => setHarvestDate(e.target.value)}
                 min={new Date().toISOString().split('T')[0]}
-                className="w-full px-4 py-2.5 rounded-xl border border-gray-200 bg-[#F8F9F4] text-stone-900 font-bold focus:bg-white focus:ring-2 focus:ring-[#1B4332] focus:outline-hidden"
+                className="w-full px-4 py-2.5 rounded-xl border border-gray-200 bg-[#F7F2E7] text-stone-900 font-bold focus:bg-white focus:ring-2 focus:ring-[#1B3C2B] focus:outline-hidden"
               />
               {fieldError('harvestDate')}
             </div>
@@ -245,7 +256,7 @@ export const ProductUploadModal: React.FC = () => {
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder="e.g. SC719 variety, moisture content tested at 12.5%, cleaned and bagged in standard 50kg polypropylene bags."
-              className="w-full px-4 py-2.5 rounded-xl border border-gray-200 bg-[#F8F9F4] text-stone-900 font-medium focus:bg-white focus:ring-2 focus:ring-[#1B4332] focus:outline-hidden resize-none"
+              className="w-full px-4 py-2.5 rounded-xl border border-gray-200 bg-[#F7F2E7] text-stone-900 font-medium focus:bg-white focus:ring-2 focus:ring-[#1B3C2B] focus:outline-hidden resize-none"
             />
             {fieldError('description')}
           </div>
@@ -260,7 +271,7 @@ export const ProductUploadModal: React.FC = () => {
               type="file"
               accept="image/*"
               onChange={(e) => handleImageChange(e.target.files?.[0])}
-              className="w-full px-4 py-2.5 rounded-xl border border-gray-200 bg-[#F8F9F4] text-stone-700 font-medium file:mr-3 file:rounded-lg file:border-0 file:bg-[#1B4332] file:px-3 file:py-1.5 file:text-white"
+              className="w-full px-4 py-2.5 rounded-xl border border-gray-200 bg-[#F7F2E7] text-stone-700 font-medium file:mr-3 file:rounded-lg file:border-0 file:bg-[#1B3C2B] file:px-3 file:py-1.5 file:text-white"
             />
             <input
               id="produce-image-url-input"
@@ -268,7 +279,7 @@ export const ProductUploadModal: React.FC = () => {
               value={imageUrl.startsWith('data:') ? '' : imageUrl}
               onChange={(e) => setImageUrl(e.target.value)}
               placeholder="Or paste an image URL"
-              className="w-full px-4 py-2.5 rounded-xl border border-gray-200 bg-[#F8F9F4] text-stone-900 font-medium focus:bg-white focus:ring-2 focus:ring-[#1B4332] focus:outline-hidden"
+              className="w-full px-4 py-2.5 rounded-xl border border-gray-200 bg-[#F7F2E7] text-stone-900 font-medium focus:bg-white focus:ring-2 focus:ring-[#1B3C2B] focus:outline-hidden"
             />
             {imageUrl && <img src={imageUrl} alt="Product preview" className="h-24 w-full rounded-xl object-cover" />}
             {fieldError('image')}
@@ -281,9 +292,9 @@ export const ProductUploadModal: React.FC = () => {
               type="checkbox"
               checked={organic}
               onChange={(e) => setOrganic(e.target.checked)}
-              className="w-4 h-4 text-[#1B4332] rounded border-gray-300 focus:ring-[#1B4332]"
+              className="w-4 h-4 text-[#1B3C2B] rounded border-gray-300 focus:ring-[#1B3C2B]"
             />
-            <span className="font-bold text-[#2D312E]">
+            <span className="font-bold text-[#26332A]">
               Certified Organic / Eco-friendly Chemical-Free Produce
             </span>
           </label>
@@ -300,9 +311,10 @@ export const ProductUploadModal: React.FC = () => {
             <button
               type="submit"
               id="submit-upload-produce-btn"
-              className="px-6 py-2.5 text-xs sm:text-sm font-black text-white bg-[#1B4332] hover:bg-[#153427] rounded-xl shadow-md transition-colors"
+              disabled={isSubmitting}
+              className="px-6 py-2.5 text-xs sm:text-sm font-black text-white bg-[#1B3C2B] hover:bg-[#142E21] rounded-xl shadow-md transition-colors disabled:opacity-60"
             >
-              Publish to Marketplace
+              {isSubmitting ? 'Publishing…' : 'Publish to Marketplace'}
             </button>
           </div>
         </form>

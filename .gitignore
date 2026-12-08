@@ -7,6 +7,9 @@ dist/
 *.jks
 android/.gradle/
 android/app/build/
+# Release signing material must never be committed.
+android/keystore/
+android/keystore.properties
 .env.local
 
 # Local tooling state

@@ -1,5 +1,6 @@
 import React from 'react';
 import { AppProvider, useApp } from './context/AppContext';
+import { ThemeProvider } from './context/ThemeContext';
 import { Navbar } from './components/layout/Navbar';
 import { BottomNav } from './components/layout/BottomNav';
 import { SiteFooter } from './components/layout/SiteFooter';
@@ -24,13 +25,16 @@ import { AuthModal } from './components/auth/AuthModal';
 import { ProductUploadModal } from './components/market/ProductUploadModal';
 import { GroupProjectsPage } from './components/group-projects/GroupProjectsPage';
 import { GroupProjectDetailModal } from './components/group-projects/GroupProjectDetailModal';
+import { DownloadAppsPage } from './components/downloads/DownloadAppsPage';
+import { DemoAccess } from './components/demo/DemoAccess';
+import { isAndroid, isInstalledApp } from './lib/platform';
 import { CheckCircle2, AlertCircle, Info, AlertTriangle, LockKeyhole } from 'lucide-react';
 
 const MainContent: React.FC = () => {
   const { activeTab, toast, isAuthenticated, isAuthInitializing, currentRole, setIsAuthModalOpen, setActiveTab } = useApp();
 
   if (isAuthInitializing) {
-    return <div className="min-h-screen grid place-items-center bg-[#F8F9F4] text-[#1B4332] text-sm font-bold">Securing your Mundivo session…</div>;
+    return <div className="min-h-screen grid place-items-center bg-[#F7F2E7] text-[#1B3C2B] text-sm font-bold">Securing your Mundivo session…</div>;
   }
 
   const isPublicView =
@@ -39,7 +43,8 @@ const MainContent: React.FC = () => {
     activeTab === 'discover' ||
     activeTab === 'market' ||
     activeTab === 'group-projects' ||
-    activeTab === 'farm-ai';
+    activeTab === 'farm-ai' ||
+    activeTab === 'download-apps';
   const roleMismatch =
     ((activeTab === 'farmer-dashboard' || activeTab === 'onboarding-farmer') && currentRole !== 'farmer') ||
     ((activeTab === 'investor-dashboard' || activeTab === 'portfolio' || activeTab === 'onboarding-investor') && currentRole !== 'investor') ||
@@ -48,12 +53,12 @@ const MainContent: React.FC = () => {
 
   if (!isAuthenticated && !isPublicView) {
     return (
-      <div className="min-h-screen grid place-items-center bg-[#F8F9F4] p-5">
+      <div className="min-h-screen grid place-items-center bg-[#F7F2E7] p-5">
         <div className="max-w-md w-full rounded-3xl bg-white border border-stone-200 shadow-xl p-8 text-center space-y-4">
-          <div className="mx-auto grid place-items-center w-12 h-12 rounded-2xl bg-emerald-50 text-[#1B4332]"><LockKeyhole size={23} /></div>
-          <h1 className="text-xl font-black text-[#1B4332]">Sign in to continue</h1>
+          <div className="mx-auto grid place-items-center w-12 h-12 rounded-2xl bg-emerald-50 text-[#1B3C2B]"><LockKeyhole size={23} /></div>
+          <h1 className="text-xl font-black text-[#1B3C2B]">Sign in to continue</h1>
           <p className="text-sm text-stone-600">Mundivo keeps farmer and investor workspaces private to the account that owns them.</p>
-          <button onClick={() => setIsAuthModalOpen(true)} className="w-full rounded-xl bg-[#1B4332] py-3 text-sm font-bold text-white">Sign in or create an account</button>
+          <button onClick={() => setIsAuthModalOpen(true)} className="w-full rounded-xl bg-[#1B3C2B] py-3 text-sm font-bold text-white">Sign in or create an account</button>
           <button onClick={() => setActiveTab('home')} className="text-xs font-bold text-stone-500">Return to Mundivo home</button>
         </div>
         <AuthModal />
@@ -64,12 +69,12 @@ const MainContent: React.FC = () => {
   if (roleMismatch) {
     if (activeTab === 'admin') {
       return (
-        <div className="min-h-screen grid place-items-center bg-[#F8F9F4] p-5">
+        <div className="min-h-screen grid place-items-center bg-[#F7F2E7] p-5">
           <div className="max-w-md w-full rounded-3xl bg-white border border-stone-200 shadow-xl p-8 text-center space-y-4">
             <div className="mx-auto grid place-items-center w-12 h-12 rounded-2xl bg-rose-50 text-rose-700"><LockKeyhole size={23} /></div>
-            <h1 className="text-xl font-black text-[#1B4332]">Access denied</h1>
+            <h1 className="text-xl font-black text-[#1B3C2B]">Access denied</h1>
             <p className="text-sm text-stone-600">This area is restricted to authenticated Mundivo administrators.</p>
-            <button onClick={() => setActiveTab('home')} className="w-full rounded-xl bg-[#1B4332] py-3 text-sm font-bold text-white">Return to Mundivo home</button>
+            <button onClick={() => setActiveTab('home')} className="w-full rounded-xl bg-[#1B3C2B] py-3 text-sm font-bold text-white">Return to Mundivo home</button>
           </div>
         </div>
       );
@@ -82,12 +87,12 @@ const MainContent: React.FC = () => {
           ? 'buyer-dashboard'
           : 'admin';
     return (
-      <div className="min-h-screen grid place-items-center bg-[#F8F9F4] p-5">
+      <div className="min-h-screen grid place-items-center bg-[#F7F2E7] p-5">
         <div className="max-w-md w-full rounded-3xl bg-white border border-stone-200 shadow-xl p-8 text-center space-y-4">
           <div className="mx-auto grid place-items-center w-12 h-12 rounded-2xl bg-amber-50 text-amber-700"><LockKeyhole size={23} /></div>
-          <h1 className="text-xl font-black text-[#1B4332]">Workspace restricted</h1>
+          <h1 className="text-xl font-black text-[#1B3C2B]">Workspace restricted</h1>
           <p className="text-sm text-stone-600">Your signed-in {currentRole} account cannot access another role’s dashboard.</p>
-          <button onClick={() => setActiveTab(workspace)} className="w-full rounded-xl bg-[#1B4332] py-3 text-sm font-bold text-white">Open my workspace</button>
+          <button onClick={() => setActiveTab(workspace)} className="w-full rounded-xl bg-[#1B3C2B] py-3 text-sm font-bold text-white">Open my workspace</button>
         </div>
       </div>
     );
@@ -96,11 +101,11 @@ const MainContent: React.FC = () => {
   // If viewing admin system, render dedicated admin layout full-screen
   if (activeTab === 'admin') {
     return (
-      <div className="min-h-screen bg-slate-100 font-sans">
+      <div className="app-viewport min-h-screen font-sans">
         {toast && (
           <div
             id="global-toast-notification"
-            className="fixed top-6 right-6 z-50 max-w-sm p-3.5 rounded-2xl shadow-xl border border-slate-200 bg-white flex items-center gap-3 animate-in fade-in slide-in-from-top-4 duration-200"
+            className="ui-card fixed right-6 top-6 z-50 flex max-w-sm items-center gap-3 p-3.5 animate-in fade-in slide-in-from-top-4 duration-200"
           >
             {toast.type === 'success' && <CheckCircle2 size={18} className="text-emerald-600 shrink-0" />}
             {toast.type === 'info' && <Info size={18} className="text-blue-600 shrink-0" />}
@@ -129,6 +134,10 @@ const MainContent: React.FC = () => {
         return <Marketplace />;
       case 'group-projects':
         return <GroupProjectsPage />;
+      case 'download-apps':
+        // Installed Android, iOS and desktop builds must never expose an
+        // installer for the app that is already running.
+        return isInstalledApp ? <LandingPage /> : <DownloadAppsPage />;
       case 'messages':
         return <MessagingCenter />;
       case 'farmer-dashboard':
@@ -150,18 +159,18 @@ const MainContent: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-[#F8F9F4] text-[#2D312E] flex flex-col font-sans selection:bg-[#81B29A]/30 selection:text-[#1B4332] pb-16 md:pb-0">
+    <div className="app-viewport min-h-dvh text-[var(--text)] flex flex-col font-sans pb-[calc(6.5rem+env(safe-area-inset-bottom))] md:pl-[264px]">
       {/* Toast Notification Banner */}
       {toast && (
         <div
           id="global-toast-notification"
-          className="fixed top-20 right-4 z-50 max-w-sm p-3.5 rounded-2xl shadow-xl shadow-stone-200/50 border border-stone-200 bg-white flex items-center gap-3 animate-in fade-in slide-in-from-top-4 duration-200"
+          className="ui-card fixed right-4 top-20 z-50 flex max-w-sm items-center gap-3 p-3.5 animate-in fade-in slide-in-from-top-4 duration-200"
         >
-          {toast.type === 'success' && <CheckCircle2 size={18} className="text-[#1B4332] shrink-0" />}
-          {toast.type === 'info' && <Info size={18} className="text-[#81B29A] shrink-0" />}
-          {toast.type === 'warning' && <AlertTriangle size={18} className="text-[#D4A373] shrink-0" />}
-          {toast.type === 'error' && <AlertCircle size={18} className="text-[#E07A5F] shrink-0" />}
-          <p className="text-xs font-semibold text-[#2D312E] leading-snug">{toast.message}</p>
+          {toast.type === 'success' && <CheckCircle2 size={18} className="text-[#1B3C2B] shrink-0" />}
+          {toast.type === 'info' && <Info size={18} className="text-[#6F8B5E] shrink-0" />}
+          {toast.type === 'warning' && <AlertTriangle size={18} className="text-[#C49A6C] shrink-0" />}
+          {toast.type === 'error' && <AlertCircle size={18} className="text-[#B65C45] shrink-0" />}
+          <p className="text-xs font-semibold text-[#26332A] leading-snug">{toast.message}</p>
         </div>
       )}
 
@@ -169,14 +178,21 @@ const MainContent: React.FC = () => {
       <Navbar />
 
       {/* Main View Router */}
-      <main className="flex-1 w-full max-w-7xl mx-auto px-2 sm:px-4 py-3 sm:py-6">
+      <main className="mx-auto w-full max-w-[1500px] flex-1 px-4 py-6 sm:px-6 lg:px-8">
         {renderActiveView()}
       </main>
 
       {isPublicView && <SiteFooter />}
 
-      {/* Mobile Bottom Navigation */}
-      <BottomNav />
+      {/* Android Bottom Navigation (floating dock).
+           Rendered only in the actual Android application runtime so the
+           dock never appears on the web or desktop builds. */}
+      {isAndroid && <BottomNav />}
+
+      {/* Demo Testing Access (shown only when VITE_DEMO_LOGIN_ENABLED=true).
+           Demo accounts are provisioned out of band and use the existing
+           Supabase Auth flow; no credentials live in frontend code. */}
+      <DemoAccess />
 
       {/* Global Modals */}
       <MatchModal />
@@ -192,9 +208,11 @@ const MainContent: React.FC = () => {
 
 export function App() {
   return (
-    <AppProvider>
-      <MainContent />
-    </AppProvider>
+    <ThemeProvider>
+      <AppProvider>
+        <MainContent />
+      </AppProvider>
+    </ThemeProvider>
   );
 }
 

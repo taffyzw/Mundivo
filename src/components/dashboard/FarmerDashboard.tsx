@@ -1,22 +1,29 @@
 import React from 'react';
 import {
-  TrendingUp,
+  AlertCircle,
+  ArrowRight,
+  Bot,
+  CheckCircle2,
   DollarSign,
   Heart,
   Package,
   Plus,
-  Bot,
-  Calendar,
-  Clock,
-  ArrowRight,
-  CheckCircle2,
-  AlertCircle,
-  Sparkles,
+  RefreshCw,
+  Sprout,
   Trash2,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { VerificationBadge } from '../common/VerificationBadge';
 import { FarmerDocumentsPanel } from './FarmerDocumentsPanel';
+import {
+  ActivityList,
+  CropCard,
+  DashboardHero,
+  KpiCard,
+  SectionHeader,
+} from './DashboardPrimitives';
+import { AGRICULTURE_IMAGES, imageForCrop } from '../../lib/agricultureImages';
+import { SUGGESTED_FARM_AI_QUESTIONS } from '../../data/mockData';
 
 export const FarmerDashboard: React.FC = () => {
   const {
@@ -25,6 +32,8 @@ export const FarmerDashboard: React.FC = () => {
     products,
     matches,
     groupProjects,
+    notifications,
+    farmerDocuments,
     setActiveTab,
     setSelectedOpportunity,
     setIsProductUploadOpen,
@@ -34,418 +43,303 @@ export const FarmerDashboard: React.FC = () => {
     farmerProfileLoadState,
     farmerProfileLoadError,
     retryFarmerProfileLoad,
+    markNotificationAsRead,
   } = useApp();
 
   const onboardingFlagComplete = isOnboardingComplete();
-  const missingFarmWithCompleteFlag = onboardingFlagComplete
-    && (farmerProfileLoadState === 'not_found' || farmerProfileLoadState === 'inconsistent');
-  const loadedProfileWithIncompleteFlag = Boolean(farmerProfile)
-    && farmerProfileLoadState === 'loaded'
-    && !onboardingFlagComplete;
+  const missingFarmWithCompleteFlag =
+    onboardingFlagComplete &&
+    (farmerProfileLoadState === 'not_found' || farmerProfileLoadState === 'inconsistent');
+  const loadedProfileWithIncompleteFlag =
+    Boolean(farmerProfile) && farmerProfileLoadState === 'loaded' && !onboardingFlagComplete;
   const isRetryingFarmLookup = farmerProfileLoadState === 'loading';
-  const landTenureLabel = farmerProfile?.landTenure
-    || (isRetryingFarmLookup
-      ? 'Checking saved records…'
-      : farmerProfileLoadState === 'error' || farmerProfileLoadState === 'inconsistent'
-        ? 'Unavailable'
-        : farmerProfileLoadState === 'not_found'
-          ? 'Not recorded'
-          : 'Not available yet');
-  const landTenureHelp = farmerProfile?.landTenure
-    ? 'Recorded in your farm profile'
-    : farmerProfileLoadState === 'error' || farmerProfileLoadState === 'inconsistent'
-      ? 'Farm records could not be verified; this is not a missing-value claim'
-      : farmerProfileLoadState === 'not_found'
-        ? 'No farm record was returned by the database'
-        : 'Saved farm details are not available yet';
 
-  // Farmer's own opportunities & products
   const myOpportunities = opportunities.filter((o) => o.farmerId === currentUser.id);
   const myProducts = products.filter((p) => p.farmerId === currentUser.id);
+  const myProjects = groupProjects.filter((project) => project.farmerId === currentUser.id);
+  const myNotifications = notifications.filter((notification) => notification.userId === currentUser.id);
+  const crops = farmerProfile?.crops ?? [];
+  const livestock = farmerProfile?.livestock ?? [];
 
   const totalFundingGoal = myOpportunities.reduce((acc, o) => acc + o.fundingRequired, 0);
   const totalRaised = myOpportunities.reduce((acc, o) => acc + o.amountRaised, 0);
   const averageFundedPercent = totalFundingGoal > 0 ? Math.round((totalRaised / totalFundingGoal) * 100) : 0;
+  const isVerified = currentUser.verificationStatus === 'verified' || currentUser.verified;
+
+  const recordTasks = [
+    ...(!onboardingFlagComplete && farmerProfileLoadState === 'not_found'
+      ? [{ label: 'Complete your farm setup', detail: 'Add the farm identity and location.', action: () => setActiveTab('onboarding-farmer') }]
+      : []),
+    ...(farmerProfile && !farmerProfile.landTenure
+      ? [{ label: 'Record land tenure', detail: 'Add tenure details to strengthen verification.', action: () => setActiveTab('profile') }]
+      : []),
+    ...(farmerDocuments.length === 0
+      ? [{ label: 'Upload verification documents', detail: 'Supporting records improve investor confidence.', action: () => setActiveTab('profile') }]
+      : []),
+    ...(myProducts.length === 0
+      ? [{ label: 'List your first product', detail: 'Reach buyers directly through the Farm Market.', action: () => setIsProductUploadOpen(true) }]
+      : []),
+  ];
 
   return (
-    <div id="farmer-dashboard-view" className="max-w-7xl mx-auto w-full p-3 sm:p-6 space-y-6">
-      {/* Welcome Banner */}
-      <div className="p-6 sm:p-8 rounded-[32px] bg-[#1B4332] text-white shadow-xl flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-        <div className="space-y-1.5">
-          <div className="flex items-center gap-2">
-            <span className="text-xs uppercase tracking-widest font-black text-[#E9EDC9]">
-              Farmer Control Center
-            </span>
-            {currentUser.verificationStatus === 'verified' || currentUser.verified ? (
-              <VerificationBadge type="verified_farmer" size="sm" />
-            ) : (
-              <span className="inline-flex items-center rounded-full border border-[#E9EDC9]/40 bg-white/10 px-2.5 py-0.5 text-[11px] font-bold text-[#E9EDC9]">
-                Verification pending
-              </span>
-            )}
-          </div>
-          <h1 className="text-2xl sm:text-3xl font-black tracking-tight">
-            Welcome back, {currentUser.name}
-          </h1>
-          <p className="text-xs sm:text-sm text-[#F1F3EC]/90 max-w-xl font-medium">
-            Track your farm financing rounds, investor matchmaking requests, crop milestones, and marketplace orders.
-          </p>
-        </div>
+    <div id="farmer-dashboard-view" className="mx-auto w-full max-w-[1500px] space-y-6">
+      <DashboardHero
+        eyebrow="Farmer workspace"
+        title={`Welcome back, ${currentUser.name}`}
+        description="Your farm record, financing rounds, investor matches and market listings in one place."
+        image={AGRICULTURE_IMAGES.maizeHero}
+        badge={isVerified
+          ? <VerificationBadge type="verified_farmer" size="sm" />
+          : <span className="rounded-full border border-white/30 bg-white/10 px-2.5 py-1 text-[11px] font-bold text-white">Verification pending</span>}
+        actions={
+          <>
+            <button type="button" id="farmer-ask-ai-btn" onClick={() => setActiveTab('farm-ai')} className="ui-btn border-white/25 bg-white/10 text-white hover:bg-white/20">
+              <Bot size={16} /> Consult Mundi
+            </button>
+            <button type="button" id="farmer-add-produce-btn" onClick={() => setIsProductUploadOpen(true)} className="ui-btn ui-btn-accent">
+              <Plus size={16} /> List New Products
+            </button>
+          </>
+        }
+      />
 
-        <div className="flex items-center gap-2.5 flex-wrap">
-          <button
-            id="farmer-ask-ai-btn"
-            onClick={() => setActiveTab('farm-ai')}
-            className="px-5 py-3 rounded-2xl bg-white/10 hover:bg-white/20 text-white font-bold text-xs backdrop-blur-xs flex items-center gap-2 border border-white/20 transition-colors"
-          >
-            <Bot size={16} />
-            <span>Consult Farm AI</span>
-          </button>
-          <button
-            id="farmer-add-produce-btn"
-            onClick={() => setIsProductUploadOpen(true)}
-            className="px-5 py-3 rounded-2xl bg-[#E07A5F] hover:bg-[#C15438] text-white font-black text-xs shadow-md flex items-center gap-2 transition-transform active:scale-95"
-          >
-            <Plus size={16} />
-            <span>List New Products</span>
-          </button>
-        </div>
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
+        <KpiCard label="Capital Raised" value={`$${totalRaised.toLocaleString()}`} detail={`Goal $${totalFundingGoal.toLocaleString()} · ${averageFundedPercent}% funded`} icon={DollarSign} />
+        <KpiCard label="Investor Matches" value={matches.length} detail="Mutual interest confirmed" icon={Heart} />
+        <KpiCard label="Market Listings" value={myProducts.length} detail="Live products in the Farm Market" icon={Package} />
+        <KpiCard
+          label="Land Tenure"
+          value={farmerProfile?.landTenure ?? 'Not recorded'}
+          detail={farmerProfileLoadState === 'error' ? 'Could not verify saved farm details' : farmerProfile?.location || 'Add your farm location in your profile'}
+          icon={Sprout}
+          tone={farmerProfile?.landTenure ? 'default' : 'warning'}
+        />
       </div>
 
-      {/* 4 Stat Metrics Grid */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-5">
-        <div className="p-5 sm:p-6 rounded-[28px] bg-white border border-gray-200 shadow-md space-y-1">
-          <span className="text-[11px] font-black uppercase tracking-wider text-stone-400">
-            Total Capital Raised
-          </span>
-          <div className="text-xl sm:text-2xl font-black text-[#1B4332]">
-            ${totalRaised.toLocaleString()}
-          </div>
-          <p className="text-[11px] text-stone-500 font-medium">
-            Goal: ${totalFundingGoal.toLocaleString()} ({averageFundedPercent}%)
-          </p>
-        </div>
-
-        <div className="p-5 sm:p-6 rounded-[28px] bg-white border border-gray-200 shadow-md space-y-1">
-          <span className="text-[11px] font-black uppercase tracking-wider text-stone-400">
-            Active Investor Matches
-          </span>
-          <div className="text-xl sm:text-2xl font-black text-[#2D312E]">
-            {matches.length}
-          </div>
-          <p className="text-[11px] text-[#1B4332] font-bold">
-            Mutual interest confirmed
-          </p>
-        </div>
-
-        <div className="p-5 sm:p-6 rounded-[28px] bg-white border border-gray-200 shadow-md space-y-1">
-          <span className="text-[11px] font-black uppercase tracking-wider text-stone-400">
-            Marketplace Listings
-          </span>
-          <div className="text-xl sm:text-2xl font-black text-[#2D312E]">
-            {myProducts.length}
-          </div>
-          <p className="text-[11px] text-stone-500 font-medium">
-            Active marketplace listings
-          </p>
-        </div>
-
-        <div className="p-5 sm:p-6 rounded-[28px] bg-white border border-gray-200 shadow-md space-y-1">
-          <span className="text-[11px] font-black uppercase tracking-wider text-stone-400">
-            Land Tenure
-          </span>
-          <div className="text-sm sm:text-base font-black text-[#1B4332] flex items-center gap-1.5 pt-1">
-            {farmerProfile?.landTenure ? (
-              <CheckCircle2 size={18} className="text-[#81B29A]" />
-            ) : (
-              <AlertCircle size={18} className="text-amber-500" />
-            )}
-            <span>{landTenureLabel}</span>
-          </div>
-          <p className="text-[11px] text-stone-500 font-medium">{landTenureHelp}</p>
-        </div>
-      </div>
-
-      <section className="rounded-[28px] border border-stone-200 bg-white p-5 sm:p-6 shadow-md">
-        <div className="flex items-center justify-between gap-3">
-          <h3 className="text-lg font-black text-[#1B4332]">My Group Projects</h3>
-          <button onClick={() => setActiveTab('group-projects')} className="text-xs font-black text-[#1B4332]">Create / View</button>
-        </div>
-        <div className="mt-4 grid grid-cols-1 md:grid-cols-2 gap-4">
-          {groupProjects.filter((project) => project.farmerId === currentUser.id).slice(0, 2).map((project) => (
-            <div key={project.id} className="rounded-[24px] border border-stone-200 bg-stone-50 p-4">
-              <div className="flex items-center justify-between gap-2">
-                <h4 className="font-black text-[#2D312E]">{project.projectName}</h4>
-                <span className="rounded-full bg-[#E9EDC9] px-2 py-1 text-[10px] font-black uppercase tracking-[0.15em] text-[#1B4332]">{project.status}</span>
-              </div>
-              <div className="mt-3 space-y-2 text-xs text-stone-600">
-                <p>Target: ${project.fundingTarget.toLocaleString()}</p>
-                <p>Committed: ${project.amountCommitted.toLocaleString()}</p>
-                <p>Investors: {project.numberOfInvestors}</p>
-                <p>Verification: {project.verificationStatus}</p>
-              </div>
+      {(isRetryingFarmLookup || farmerProfileLoadState === 'error' || missingFarmWithCompleteFlag || loadedProfileWithIncompleteFlag) && (
+        <div className={`ui-card flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between ${
+          farmerProfileLoadState === 'error' || missingFarmWithCompleteFlag || loadedProfileWithIncompleteFlag
+            ? 'border-[var(--clay)]' : ''
+        }`} role="status">
+          <div className="flex items-start gap-3">
+            <AlertCircle size={18} className="mt-0.5 shrink-0 text-[var(--clay)]" />
+            <div className="text-xs">
+              {isRetryingFarmLookup && <p className="font-bold text-[var(--text-strong)]">Checking saved farm details…</p>}
+              {farmerProfileLoadState === 'error' && (
+                <>
+                  <p className="font-bold text-[var(--text-strong)]">We could not verify your saved farm details.</p>
+                  {farmerProfileLoadError && <p className="mt-1 text-[var(--text-muted)]">{farmerProfileLoadError}</p>}
+                </>
+              )}
+              {missingFarmWithCompleteFlag && (
+                <p className="font-bold text-[var(--text-strong)]">Your account and farm records are out of sync. Retry the lookup before contacting support.</p>
+              )}
+              {loadedProfileWithIncompleteFlag && (
+                <p className="font-bold text-[var(--text-strong)]">Your farm details are loaded; retry to synchronize the onboarding flag.</p>
+              )}
             </div>
-          ))}
-        </div>
-      </section>
-
-      {isRetryingFarmLookup && (
-        <div role="status" className="w-full p-4 rounded-2xl bg-stone-50 border border-stone-200 text-sm font-semibold text-stone-700">
-          Checking saved farm details…
-        </div>
-      )}
-
-      {farmerProfileLoadState === 'error' && (
-        <div className="w-full p-4 rounded-2xl bg-amber-50 border border-amber-200 text-sm text-amber-900">
-          <p className="font-bold">We could not verify your saved farm details.</p>
-          <p className="mt-1 text-xs">Your farm has not been treated as missing. Check your connection and try again.</p>
-          {farmerProfileLoadError && <p className="mt-1 text-xs text-amber-800">{farmerProfileLoadError}</p>}
-          <button
-            onClick={() => void retryFarmerProfileLoad()}
-            disabled={isRetryingFarmLookup}
-            className="mt-3 rounded-lg bg-[#1B4332] px-3 py-2 text-xs font-bold text-white disabled:cursor-wait disabled:opacity-60"
-          >
-            {isRetryingFarmLookup ? 'Checking farm records…' : 'Retry farm lookup'}
-          </button>
-        </div>
-      )}
-
-      {missingFarmWithCompleteFlag && farmerProfileLoadState !== 'error' && (
-        <div className="w-full p-4 rounded-2xl bg-rose-50 border border-rose-200 text-sm text-rose-900">
-          <p className="font-bold">Your account and farm records are out of sync.</p>
-          <p className="mt-1 text-xs">
-            Your account is marked as registered, but no saved farm record was returned. Your account has not been reset and you are not being treated as a new farmer. This is recoverable; retry the lookup before contacting support.
-          </p>
-          {farmerProfileLoadError && <p className="mt-1 text-xs text-rose-800">{farmerProfileLoadError}</p>}
-          <button
-            onClick={() => void retryFarmerProfileLoad()}
-            disabled={isRetryingFarmLookup}
-            className="mt-3 rounded-lg bg-[#1B4332] px-3 py-2 text-xs font-bold text-white disabled:cursor-wait disabled:opacity-60"
-          >
-            {isRetryingFarmLookup ? 'Checking farm records…' : 'Retry farm lookup'}
-          </button>
-        </div>
-      )}
-
-      {loadedProfileWithIncompleteFlag && (
-        <div className="w-full p-4 rounded-2xl bg-amber-50 border border-amber-200 text-sm text-amber-900">
-          <p className="font-bold">Your farm details are loaded, but the onboarding flag is not confirmed.</p>
-          <p className="mt-1 text-xs">We are not asking you to register again. Retry to synchronize your onboarding status.</p>
-          <button
-            onClick={() => void retryFarmerProfileLoad()}
-            disabled={isRetryingFarmLookup}
-            className="mt-3 rounded-lg bg-[#1B4332] px-3 py-2 text-xs font-bold text-white disabled:cursor-wait disabled:opacity-60"
-          >
-            {isRetryingFarmLookup ? 'Synchronizing…' : 'Retry synchronization'}
-          </button>
+          </div>
+          {(farmerProfileLoadState === 'error' || missingFarmWithCompleteFlag || loadedProfileWithIncompleteFlag) && (
+            <button
+              type="button"
+              onClick={() => void retryFarmerProfileLoad()}
+              disabled={isRetryingFarmLookup}
+              className="ui-btn ui-btn-secondary self-start disabled:opacity-60"
+            >
+              <RefreshCw size={14} className={isRetryingFarmLookup ? 'animate-spin' : ''} />
+              {isRetryingFarmLookup ? 'Checking…' : 'Retry farm lookup'}
+            </button>
+          )}
         </div>
       )}
 
       {!onboardingFlagComplete && farmerProfileLoadState === 'not_found' && !missingFarmWithCompleteFlag && (
-        <button onClick={() => setActiveTab('onboarding-farmer')} className="w-full p-4 rounded-2xl bg-amber-50 border border-amber-200 text-left text-sm font-bold text-amber-900">
-          Complete your farm setup to unlock your full farmer profile →
+        <button type="button" onClick={() => setActiveTab('onboarding-farmer')} className="ui-card flex w-full items-center justify-between gap-3 p-4 text-left text-xs font-bold text-[var(--text-strong)]">
+          Complete your farm setup to unlock your full farmer profile
+          <ArrowRight size={16} className="text-[var(--sage)]" />
         </button>
       )}
 
-      {farmerProfile && farmerProfileLoadState === 'loaded' && <FarmerDocumentsPanel />}
+      <section>
+        <SectionHeader
+          eyebrow="From your farm record"
+          title="Crops & livestock"
+          action={<button type="button" onClick={() => setActiveTab('profile')} className="text-xs font-bold text-[var(--sage)]">Edit farm record</button>}
+        />
+        {crops.length + livestock.length > 0 ? (
+          <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4">
+            {crops.map((crop) => (
+              <CropCard key={crop} name={crop} image={imageForCrop(crop)} meta={farmerProfile?.province || farmerProfile?.location || 'Farm record'} />
+            ))}
+            {livestock.map((animal) => (
+              <CropCard key={animal} name={animal} image={imageForCrop(animal)} meta="Livestock from your farm record" />
+            ))}
+          </div>
+        ) : (
+          <div className="ui-empty">No crops or livestock have been recorded in your farm profile yet.</div>
+        )}
+      </section>
 
-      <section className="space-y-3">
-        <div className="flex items-center justify-between">
-          <h3 className="text-lg font-black text-[#1B4332]">My Listed Products</h3>
-          <span className="text-xs font-bold text-stone-500">{myProducts.length} listing{myProducts.length === 1 ? '' : 's'}</span>
-        </div>
+      <div className="grid gap-6 lg:grid-cols-[1.6fr_1fr]">
+        <section>
+          <SectionHeader eyebrow="Financing performance" title="Investment campaigns" action={<button type="button" onClick={() => setActiveTab('discover')} className="flex items-center gap-1 text-xs font-bold text-[var(--sage)]">Explore live deck <ArrowRight size={14} /></button>} />
+          {myOpportunities.length > 0 ? (
+            <div className="grid gap-4 md:grid-cols-2">
+              {myOpportunities.map((opportunity) => {
+                const pct = opportunity.fundingRequired > 0
+                  ? Math.min(100, Math.round((opportunity.amountRaised / opportunity.fundingRequired) * 100))
+                  : 0;
+                return (
+                  <button key={opportunity.id} type="button" onClick={() => setSelectedOpportunity(opportunity)} className="ui-card p-5 text-left">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <span className="ui-badge">{opportunity.category}</span>
+                        <h3 className="mt-2 truncate text-sm font-bold text-[var(--text-strong)]">{opportunity.farmName}</h3>
+                        <p className="mt-1 text-[11px] text-[var(--text-muted)]">{opportunity.location}</p>
+                      </div>
+                      <span className="shrink-0 rounded-full bg-[color-mix(in_srgb,var(--clay)_12%,transparent)] px-2.5 py-1 text-[11px] font-bold text-[var(--clay)]">
+                        {opportunity.projectedReturnPercent}% return
+                      </span>
+                    </div>
+                    <div className="mt-4 space-y-1.5">
+                      <div className="flex justify-between text-[11px] font-bold">
+                        <span className="text-[var(--text)]">${opportunity.amountRaised.toLocaleString()} raised</span>
+                        <span className="text-[var(--text-muted)]">Target ${opportunity.fundingRequired.toLocaleString()}</span>
+                      </div>
+                      <div className="h-2 overflow-hidden rounded-full bg-[var(--surface-strong)]">
+                        <div className="h-full rounded-full bg-[var(--primary)]" style={{ width: `${pct}%` }} />
+                      </div>
+                    </div>
+                    <p className="mt-3 border-t border-[var(--border-subtle)] pt-3 text-[11px] text-[var(--text-muted)]">
+                      {opportunity.expectedDurationMonths} month term · View details
+                    </p>
+                  </button>
+                );
+              })}
+            </div>
+          ) : (
+            <div className="ui-empty">No investment campaigns have been recorded for this farm yet.</div>
+          )}
+        </section>
+
+        <section>
+          <SectionHeader eyebrow="Latest" title="Recent activity" />
+          <div className="ui-card p-5">
+            <ActivityList
+              notifications={myNotifications}
+              emptyMessage="No recent farm activity has been recorded."
+              onSelect={(notification) => {
+                markNotificationAsRead(notification.id);
+                if (notification.linkTab) setActiveTab(notification.linkTab);
+              }}
+            />
+          </div>
+        </section>
+      </div>
+
+      <section>
+        <SectionHeader eyebrow="Group production" title="My group projects" action={<button type="button" onClick={() => setActiveTab('group-projects')} className="text-xs font-bold text-[var(--sage)]">View all</button>} />
+        {myProjects.length > 0 ? (
+          <div className="grid gap-4 md:grid-cols-2">
+            {myProjects.slice(0, 2).map((project) => (
+              <div key={project.id} className="ui-card p-5">
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <h3 className="text-sm font-bold text-[var(--text-strong)]">{project.projectName}</h3>
+                    <p className="mt-1 text-[11px] text-[var(--text-muted)]">{project.location || project.cropType}</p>
+                  </div>
+                  <span className="ui-badge">{project.status}</span>
+                </div>
+                <div className="mt-4 grid grid-cols-3 gap-2 text-[11px]">
+                  <div><p className="text-[var(--text-faint)]">Target</p><p className="font-bold text-[var(--text-strong)]">${project.fundingTarget.toLocaleString()}</p></div>
+                  <div><p className="text-[var(--text-faint)]">Committed</p><p className="font-bold text-[var(--text-strong)]">${project.amountCommitted.toLocaleString()}</p></div>
+                  <div><p className="text-[var(--text-faint)]">Investors</p><p className="font-bold text-[var(--text-strong)]">{project.numberOfInvestors}</p></div>
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="ui-empty">No group projects have been created for this farm.</div>
+        )}
+      </section>
+
+      <section>
+        <SectionHeader eyebrow="Marketplace" title="My listed products" action={<button type="button" onClick={() => setIsProductUploadOpen(true)} className="text-xs font-bold text-[var(--sage)]">Add listing</button>} />
         {myProducts.length > 0 ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="grid gap-3 md:grid-cols-2">
             {myProducts.map((product) => (
-              <div key={product.id} className="flex items-center gap-4 p-4 rounded-[24px] bg-white border border-gray-200 shadow-md">
-                <img src={product.images?.[0] || '/images/zimbabwe/farm-landscape.svg'} alt="" className="w-16 h-16 rounded-2xl object-cover bg-stone-100" />
+              <div key={product.id} className="ui-card flex items-center gap-4 p-4">
+                <img src={product.images?.[0] || AGRICULTURE_IMAGES.produce} alt="" className="h-16 w-16 rounded-xl object-cover" />
                 <div className="min-w-0 flex-1">
-                  <h4 className="font-black text-[#2D312E] truncate">{product.name}</h4>
-                  <p className="text-xs text-stone-500">{product.quantityAvailable} {product.unit} · ${product.pricePerUnit ?? product.price ?? 0}/{product.unit}</p>
-                  <p className="text-[11px] text-stone-400 truncate">{product.location}</p>
+                  <h3 className="truncate text-sm font-bold text-[var(--text-strong)]">{product.name}</h3>
+                  <p className="mt-1 text-[11px] text-[var(--text-muted)]">
+                    {product.quantityAvailable} {product.unit} · ${product.pricePerUnit ?? product.price ?? 0}/{product.unit}
+                  </p>
+                  <p className="truncate text-[10px] text-[var(--text-faint)]">{product.location}</p>
                 </div>
                 <button
                   type="button"
                   onClick={() => {
                     if (window.confirm(`Remove "${product.name}" from the marketplace?`)) deleteProduct(product.id);
                   }}
-                  className="p-2 rounded-xl text-stone-400 hover:text-rose-700 hover:bg-rose-50"
+                  className="ui-btn ui-btn-secondary h-9 w-9 p-0"
                   aria-label={`Remove ${product.name}`}
                 >
-                  <Trash2 size={16} />
+                  <Trash2 size={15} />
                 </button>
               </div>
             ))}
           </div>
         ) : (
-          <div className="p-6 rounded-[24px] bg-white border border-dashed border-stone-300 text-center text-sm text-stone-500">
-            You have not listed any products yet.
-          </div>
+          <div className="ui-empty">You have not listed any products yet.</div>
         )}
       </section>
 
-      {/* Active Campaigns Section */}
-      <div className="space-y-3">
-        <div className="flex items-center justify-between">
-          <h3 className="text-lg font-black text-[#1B4332]">My Farm Investment Campaigns</h3>
-          <button
-            onClick={() => setActiveTab('discover')}
-            className="text-xs font-bold text-[#1B4332] hover:text-[#153427] flex items-center gap-1"
-          >
-            <span>Explore Live Deck</span>
-            <ArrowRight size={14} />
-          </button>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {myOpportunities.map((opp) => {
-            const pct = opp.fundingRequired > 0
-              ? Math.min(100, Math.round((opp.amountRaised / opp.fundingRequired) * 100))
-              : 0;
-            return (
-              <div
-                key={opp.id}
-                onClick={() => setSelectedOpportunity(opp)}
-                className="p-5 sm:p-6 rounded-[28px] bg-white border border-gray-200 shadow-md hover:shadow-xl transition-all cursor-pointer space-y-4"
-              >
-                <div className="flex items-start justify-between gap-3">
-                  <div>
-                    <span className="text-[10px] font-black uppercase tracking-wider text-[#1B4332] bg-[#E9EDC9] px-2.5 py-0.5 rounded-full border border-[#81B29A]/40">
-                      {opp.category}
-                    </span>
-                    <h4 className="text-base font-black text-[#2D312E] mt-1.5">{opp.farmName}</h4>
-                    <p className="text-xs text-stone-500 font-medium">📍 {opp.location}</p>
-                  </div>
-                  <span className="text-xs font-black text-[#E07A5F] bg-[#E07A5F]/10 px-2.5 py-1 rounded-full border border-[#E07A5F]/20">
-                    {opp.projectedReturnPercent}% Return
-                  </span>
+      <div className="grid gap-6 lg:grid-cols-2">
+        <section>
+          <SectionHeader eyebrow="Records" title="Real tasks from your profile" />
+          <div className="ui-card divide-y divide-[var(--border-subtle)] p-5">
+            {recordTasks.length > 0 ? recordTasks.map((task) => (
+              <button key={task.label} type="button" onClick={task.action} className="flex w-full items-center justify-between gap-3 py-3 text-left first:pt-0 last:pb-0">
+                <div>
+                  <p className="text-xs font-bold text-[var(--text-strong)]">{task.label}</p>
+                  <p className="mt-0.5 text-[11px] text-[var(--text-muted)]">{task.detail}</p>
                 </div>
-
-                <div className="space-y-1.5">
-                  <div className="flex justify-between text-xs font-bold">
-                    <span className="text-[#1B4332]">${opp.amountRaised.toLocaleString()} Raised</span>
-                    <span className="text-stone-500">Target: ${opp.fundingRequired.toLocaleString()}</span>
-                  </div>
-                  <div className="w-full bg-[#F1F3EC] h-2.5 rounded-full overflow-hidden">
-                    <div
-                      className="bg-[#1B4332] h-full rounded-full"
-                      style={{ width: `${pct}%` }}
-                    />
-                  </div>
-                </div>
-
-                <div className="flex items-center justify-between text-xs text-stone-500 pt-2 border-t border-gray-100 font-medium">
-                  <span>Term: {opp.expectedDurationMonths} Months</span>
-                  <span className="font-bold text-[#1B4332]">View Details →</span>
-                </div>
+                <ArrowRight size={15} className="shrink-0 text-[var(--sage)]" />
+              </button>
+            )) : (
+              <div className="flex items-center gap-2 py-2 text-xs font-semibold text-[var(--sage)]">
+                <CheckCircle2 size={16} /> Your core farm records are complete.
               </div>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* Production Milestones & Farm AI Recommendations */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Milestones Card */}
-        <div className="p-6 rounded-[32px] bg-white border border-gray-200 shadow-md space-y-4">
-          <div className="flex items-center justify-between">
-            <h3 className="text-base font-black text-[#1B4332] flex items-center gap-2">
-              <Calendar size={18} className="text-[#81B29A]" />
-              <span>Example Agronomy Checklist</span>
-            </h3>
-            <span className="text-[11px] text-stone-400 font-bold">Sample content</span>
+            )}
           </div>
-          <p className="text-[11px] text-stone-500 font-medium">
-            These examples are not generated from your farm records or a live weather service.
-          </p>
+        </section>
 
-          <div className="space-y-3">
-            {[
-              {
-                title: 'Summer Maize Planting & Basal Compound D Application',
-                due: 'In 4 days',
-                done: false,
-                tag: 'Input Application',
-              },
-              {
-                title: 'Solar Borehole Pump Calibration & Drip Flushing',
-                due: 'In 9 days',
-                done: false,
-                tag: 'Irrigation',
-              },
-              {
-                title: 'First Fall Armyworm Pheromone Trap Inspection',
-                due: 'Completed',
-                done: true,
-                tag: 'Crop Protection',
-              },
-            ].map((item, idx) => (
-              <div
-                key={idx}
-                className="flex items-center justify-between p-3.5 rounded-2xl bg-[#F8F9F4] border border-gray-200 text-xs font-medium"
-              >
-                <div className="flex items-center gap-2.5">
-                  <div
-                    className={`w-5 h-5 rounded-full flex items-center justify-center ${
-                      item.done ? 'bg-[#1B4332] text-white' : 'border border-stone-300 text-transparent'
-                    }`}
-                  >
-                    <CheckCircle2 size={12} />
-                  </div>
-                  <div>
-                    <span className={`font-bold ${item.done ? 'line-through text-stone-400' : 'text-[#2D312E]'}`}>
-                      {item.title}
-                    </span>
-                    <span className="block text-[10px] text-stone-500 font-medium">{item.tag}</span>
-                  </div>
-                </div>
-                <span
-                  className={`text-[10px] font-black px-2.5 py-0.5 rounded-full ${
-                    item.done ? 'bg-stone-200 text-stone-600' : 'bg-[#E9EDC9] text-[#1B4332]'
-                  }`}
+        <section>
+          <SectionHeader eyebrow="Mundi" title="Starting points" action={<button type="button" onClick={() => setActiveTab('farm-ai')} className="text-xs font-bold text-[var(--sage)]">Open Mundi</button>} />
+          <div className="ui-card-accent p-5">
+            <div className="mb-4 flex items-center gap-2 text-white/85">
+              <Bot size={18} />
+              <p className="text-xs font-bold uppercase tracking-[0.12em]">Ask about your farm</p>
+            </div>
+            <div className="space-y-2">
+              {SUGGESTED_FARM_AI_QUESTIONS.slice(0, 3).map((question) => (
+                <button
+                  key={question}
+                  type="button"
+                  onClick={() => setActiveTab('farm-ai')}
+                  className="flex w-full items-center justify-between gap-2 rounded-xl bg-white/10 px-3 py-2.5 text-left text-xs font-semibold text-white hover:bg-white/15"
                 >
-                  {item.due}
-                </span>
-              </div>
-            ))}
+                  <span className="line-clamp-1">{question}</span>
+                  <ArrowRight size={14} className="shrink-0" />
+                </button>
+              ))}
+            </div>
           </div>
-        </div>
-
-        {/* AI Advisory Highlights Card */}
-        <div className="p-6 rounded-[32px] bg-[#1B4332] text-white shadow-xl space-y-4">
-          <div className="flex items-center justify-between">
-            <h3 className="text-base font-black flex items-center gap-2 text-[#E9EDC9]">
-              <Sparkles size={18} className="text-[#D4A373]" />
-              <span>Farm AI Starting Points</span>
-            </h3>
-            <span className="text-[10px] bg-white/10 px-2.5 py-0.5 rounded-full text-[#E9EDC9] font-black border border-white/20">
-              SAMPLE CONTENT
-            </span>
-          </div>
-
-          <div className="p-4 rounded-2xl bg-white/10 border border-white/15 space-y-1.5 text-xs text-[#F1F3EC]">
-            <span className="font-black text-[#E9EDC9] block">🌧️ Example rainfall note:</span>
-            <p className="leading-relaxed font-medium">
-              Early seasonal precipitation expected in Mashonaland Central over the next 10 days. Optimal soil moisture window for maize seed drilling is approaching.
-            </p>
-          </div>
-
-          <div className="p-4 rounded-2xl bg-white/10 border border-white/15 space-y-1.5 text-xs text-[#F1F3EC]">
-            <span className="font-black text-[#E9EDC9] block">🧪 Example soil note:</span>
-            <p className="leading-relaxed font-medium">
-              Apply 500kg/Ha Agricultural Lime prior to final disk harrowing to maintain pH above 5.5 and optimize phosphorus absorption.
-            </p>
-          </div>
-
-          <button
-            onClick={() => setActiveTab('farm-ai')}
-            className="w-full py-3 rounded-2xl bg-[#E07A5F] hover:bg-[#C15438] text-white font-black text-xs transition-colors flex items-center justify-center gap-2 shadow-md"
-          >
-            <span>Ask Custom Question to Farm AI</span>
-            <ArrowRight size={14} />
-          </button>
-        </div>
+        </section>
       </div>
+
+      {farmerProfile && farmerProfileLoadState === 'loaded' && <FarmerDocumentsPanel />}
     </div>
   );
 };
