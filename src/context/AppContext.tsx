@@ -3385,16 +3385,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setIsAiLoading(true);
 
     try {
-      // `/api/ai/chat` is served by server.ts in local development and is
-      // rewritten to the farm-ai-chat Netlify function in the static
-      // deployment. Installed Android, iOS and desktop builds must use the
-      // deployed function/API URL because their origin is the device shell.
-      const configuredAiEndpoint = String(import.meta.env.VITE_AI_CHAT_URL || '').trim();
-      const endpoint = configuredAiEndpoint || (
-        isInstalledApp
-          ? `${MUNDIVO_WEB_ORIGIN}/api/ai/chat`
-          : '/api/ai/chat'
-      );
+      // Call the Netlify function directly. The legacy /api/ai/chat route
+      // can reach the Express prototype authentication handler, which uses a
+      // separate in-memory cookie session and rejects Supabase-authenticated users.
+      // Direct function access avoids that unrelated legacy authentication layer.
+      const endpoint = isInstalledApp
+        ? `${MUNDIVO_WEB_ORIGIN}/.netlify/functions/farm-ai-chat`
+        : '/.netlify/functions/farm-ai-chat';
       const response = await fetch(endpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
