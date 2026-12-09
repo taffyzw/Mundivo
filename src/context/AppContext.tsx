@@ -540,9 +540,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [selectedOpportunity, setSelectedOpportunity] = useState<InvestmentOpportunity | null>(null);
   const [selectedGroupProject, setSelectedGroupProject] = useState<GroupProject | null>(null);
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
-  const [groupProjects, setGroupProjects] = useState<GroupProject[]>(() =>
-    readCachedJson('farmvest_group_projects', DEMO_GROUP_PROJECTS),
-  );
+  const [groupProjects, setGroupProjects] = useState<GroupProject[]>(() => {
+    const cached = readCachedJson<GroupProject[]>('farmvest_group_projects', DEMO_GROUP_PROJECTS);
+    const byId = new Map(DEMO_GROUP_PROJECTS.map((project) => [project.id, project]));
+    cached.forEach((project) => byId.set(project.id, project));
+    return Array.from(byId.values());
+  });
   const [groupProjectCommitments, setGroupProjectCommitments] = useState<GroupProjectCommitment[]>(() =>
     readCachedJson('farmvest_group_project_commitments', DEMO_GROUP_PROJECT_COMMITMENTS),
   );
@@ -552,9 +555,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [reportTarget, setReportTarget] = useState<{ type: 'product' | 'opportunity' | 'user'; id: string; name: string } | null>(null);
   const [isPledgeModalOpen, setIsPledgeModalOpen] = useState(false);
 
-  const [products, setProducts] = useState<Product[]>(() =>
-    readCachedJson('farmvest_products', DEMO_PRODUCTS),
-  );
+  const [products, setProducts] = useState<Product[]>(() => {
+    const cached = readCachedJson<Product[]>('farmvest_products', DEMO_PRODUCTS);
+    const byId = new Map(DEMO_PRODUCTS.map((product) => [product.id, product]));
+    cached.forEach((product) => byId.set(product.id, product));
+    return Array.from(byId.values());
+  });
   const [productsLoadState, setProductsLoadState] = useState<'idle' | 'loading' | 'loaded' | 'error'>('idle');
   const [productsLoadError, setProductsLoadError] = useState<string | null>(null);
   const productsRefreshInFlightRef = useRef<Promise<void> | null>(null);
@@ -2155,8 +2161,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           .map((row) => mapProductRow(row as Record<string, unknown>))
           .filter((product): product is Product => product !== null);
 
-        setProducts(mapped);
-        writeCachedJson('farmvest_products', mapped);
+        const byId = new Map(DEMO_PRODUCTS.map((product) => [product.id, product]));
+        mapped.forEach((product) => byId.set(product.id, product));
+        const combined = Array.from(byId.values());
+        setProducts(combined);
+        writeCachedJson('farmvest_products', combined);
         setProductsLoadState('loaded');
         setProductsLoadError(null);
       } catch (error) {
