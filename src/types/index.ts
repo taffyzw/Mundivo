@@ -194,6 +194,8 @@ export interface GroupProject {
   publicFarmName?: string;
   verificationBadge?: string;
   projectPhotos?: string[];
+  /** Set to true for clearly identified sample group projects. */
+  demoData?: boolean;
 }
 
 export interface GroupProjectCommitment {
