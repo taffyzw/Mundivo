@@ -183,7 +183,7 @@ const MainContent: React.FC = () => {
       />
 
       {/* Main View Router */}
-      <main className="flex-1 min-w-0 px-4 py-6 sm:px-6 lg:px-8 md:pl-[264px]">
+      <main className="flex-1 min-w-0 px-4 py-6 sm:px-6 lg:px-8">
         {renderActiveView()}
       </main>
 
