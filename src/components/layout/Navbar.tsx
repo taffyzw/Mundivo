@@ -10,6 +10,7 @@ import {
   LogIn,
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
+import { isAndroid, isTauriDesktop } from '../../lib/platform';
 
 export const Navbar: React.FC = () => {
   const {
@@ -24,6 +25,10 @@ export const Navbar: React.FC = () => {
     farmerProfileLoadState,
   } = useApp();
 
+  // Floating navigation is limited to installed Android and Tauri desktop apps.
+  // Browser web layout intentionally retains its original sticky full-width header.
+  const useFloatingNavbar = isAndroid || isTauriDesktop;
+
   const mainNavItems = [
     { id: 'home', label: 'Home', icon: Sprout },
     { id: 'discover', label: 'Discover', icon: Heart },
@@ -33,7 +38,12 @@ export const Navbar: React.FC = () => {
   ];
 
   return (
-    <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-stone-200 shadow-2xs">
+    <>
+      <header
+        className={useFloatingNavbar
+          ? "fixed left-1/2 top-[calc(env(safe-area-inset-top)+0.75rem)] z-40 w-[calc(100%-1.5rem)] max-w-[1440px] -translate-x-1/2 rounded-2xl border border-stone-200 bg-white/95 shadow-lg backdrop-blur-md"
+          : "sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-stone-200 shadow-2xs"}
+      >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 sm:h-18 flex items-center justify-between gap-4">
         {/* Brand Logo & Name */}
         <div
@@ -133,6 +143,8 @@ export const Navbar: React.FC = () => {
           </> : <button onClick={() => setIsAuthModalOpen(true)} className="inline-flex items-center gap-2 rounded-xl bg-[#1B4332] px-4 py-2.5 text-xs font-black text-white hover:bg-[#143526]"><LogIn size={16} />Sign in</button>}
         </div>
       </div>
-    </header>
+      </header>
+      {useFloatingNavbar && <div aria-hidden="true" className="h-20 shrink-0" />}
+    </>
   );
 };
