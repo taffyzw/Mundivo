@@ -206,7 +206,11 @@ export const Marketplace: React.FC = () => {
 
               {/* Badges on image */}
               <div className="absolute top-2.5 left-2.5 flex flex-wrap gap-1">
-                {product.isVerified || product.farmerVerified ? (
+                {product.demoData ? (
+                  <span className="px-2.5 py-0.5 rounded-full border border-sky-200 bg-sky-50 text-[10px] font-black text-sky-800">
+                    DEMO SAMPLE
+                  </span>
+                ) : product.isVerified || product.farmerVerified ? (
                   <VerificationBadge type="verified_product" size="sm" />
                 ) : (
                   <span className="px-2.5 py-0.5 rounded-full border border-amber-200 bg-amber-50 text-[10px] font-black text-amber-800">
