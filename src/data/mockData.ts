@@ -289,6 +289,7 @@ export const DEMO_INVESTOR_PROFILES: Record<string, InvestorProfile> = {
 export const DEMO_GROUP_PROJECTS: GroupProject[] = [
   {
     id: 'group_project_1',
+    demoData: true,
     farmId: 'farm_green_valley',
     farmerId: 'user_farmer_1',
     farmerName: 'Tendai Moyo',
@@ -320,6 +321,7 @@ export const DEMO_GROUP_PROJECTS: GroupProject[] = [
   },
   {
     id: 'group_project_2',
+    demoData: true,
     farmId: 'farm_mazowe_citrus',
     farmerId: 'user_farmer_2',
     farmerName: 'Chipo Sithole',
