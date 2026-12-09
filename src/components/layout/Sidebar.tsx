@@ -50,7 +50,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose, onOpen }) => 
       {/* Mobile backdrop */}
       {isOpen && (
         <div
-          className="fixed inset-0 z-20 bg-black/40 backdrop-blur-sm md:hidden"
+          className="fixed inset-0 z-30 bg-black/40 backdrop-blur-sm"
           onClick={onClose}
           aria-hidden="true"
         />
@@ -61,8 +61,8 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose, onOpen }) => 
         id="app-sidebar"
         className={`
           app-sidebar w-[264px] shrink-0 flex flex-col
-          fixed left-0 top-0 bottom-0 z-20 transform transition-transform duration-300 ease-in-out
-          ${isOpen ? 'translate-x-0' : '-translate-x-full'} md:translate-x-0
+          fixed left-0 top-0 bottom-0 z-40 transform transition-transform duration-300 ease-in-out
+          ${isOpen ? 'translate-x-0' : '-translate-x-full'}
         `}
       >
         {/* Logo */}
@@ -206,7 +206,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose, onOpen }) => 
         {/* Mobile close button */}
         <button
           onClick={onClose}
-          className="md:hidden p-2 absolute right-4 top-4 z-30 text-[#FFFDF5] hover:text-[#EDE6D6] transition-colors"
+          className="p-2 absolute right-4 top-4 z-50 text-[#FFFDF5] hover:text-[#EDE6D6] transition-colors"
           aria-label="Close navigation menu"
         >
           <X size={20} />
@@ -217,7 +217,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose, onOpen }) => 
       <button
         id="mobile-menu-btn"
         onClick={onOpen}
-        className="md:hidden fixed left-4 top-4 z-30 p-2 bg-[#1B3C2B] text-[#FFFDF5] rounded-lg shadow-lg hover:bg-[#142E21] transition-colors"
+        className="fixed left-4 top-4 z-30 p-2 bg-[#1B3C2B] text-[#FFFDF5] rounded-lg shadow-lg hover:bg-[#142E21] transition-colors"
         aria-label="Open navigation menu"
       >
         <Menu size={20} />
