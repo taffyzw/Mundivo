@@ -3399,11 +3399,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         }),
       });
 
+      const data = await response.json().catch(() => ({} as { error?: string; providerStatus?: number; providerCode?: string; reply?: string }));
       if (!response.ok) {
-        throw new Error(`Server returned ${response.status}`);
+        const serverMessage = typeof data.error === 'string' ? data.error : 'The agronomy service returned an error.';
+        const providerInfo = [
+          data.providerStatus ? `Provider status: ${data.providerStatus}` : '',
+          data.providerCode ? `Provider code: ${data.providerCode}` : '',
+        ].filter(Boolean).join(' · ');
+        throw new Error(`Mundi server error (${response.status}): ${serverMessage}${providerInfo ? ` (${providerInfo})` : ''}`);
       }
 
-      const data = await response.json();
+
       const replyText = data.reply || 'I was unable to generate a response. Please try rephrasing your question.';
 
       const aiReply: FarmAIChatMessage = {
@@ -3416,10 +3422,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setAiMessages(prev => [...prev, aiReply]);
     } catch (error) {
       console.error('Mundi chat failed:', error);
+      const diagnosticMessage = error instanceof Error
+        ? error.message
+        : 'An unexpected connection error occurred while contacting the agronomy service.';
       const fallbackReply: FarmAIChatMessage = {
         id: `ai_err_${Date.now()}`,
         sender: 'ai',
-        text: `### 🌾 Mundi Notice\n\nI encountered a network delay while connecting to the agronomy server. However, here is our standard guidance:\n\n1. Ensure continuous crop scouting for foliar pests (Fall armyworm, red spider mites).\n2. Verify soil moisture at 10-15cm root depth before fertilizer top-dressing.\n3. Consult your local Agritex officer or contact verified farmers in the Farm Market for certified inputs.`,
+        text: `### 🌾 Mundi connection notice\n\n${diagnosticMessage}\n\nPlease try again shortly. If the problem continues, the platform administrator should check the farm-ai-chat function logs. No agricultural recommendation was generated for this request.`,
         timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       };
       setAiMessages(prev => [...prev, fallbackReply]);
