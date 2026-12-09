@@ -173,11 +173,25 @@ const handleChat = async (event: NetlifyHandlerEvent) => {
       body: JSON.stringify({ reply: replyText, source: 'gemini-3.7-flash' }),
     };
   } catch (error: any) {
-    console.warn('[Farm AI] Gemini request failed:', error?.status || error?.message || 'unknown error');
+    // Keep provider diagnostics in Netlify logs without ever logging the API key.
+    const providerStatus = Number(error?.status || error?.statusCode || 0) || undefined;
+    const providerCode = typeof error?.code === 'string' ? error.code.slice(0, 80) : undefined;
+    const providerMessage = typeof error?.message === 'string'
+      ? error.message.replace(/(key|token|authorization)\s*[:=]\s*\S+/gi, '$1=[redacted]').slice(0, 400)
+      : 'Unknown Gemini provider error';
+    console.error('[Farm AI] Gemini request failed', {
+      status: providerStatus,
+      code: providerCode,
+      message: providerMessage,
+    });
     return {
-      statusCode: 200,
+      statusCode: 502,
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ reply: FALLBACK_REPLY, source: 'fallback-agronomy-advisor' }),
+      body: JSON.stringify({
+        error: 'Gemini request failed. Check the farm-ai-chat function logs for the provider error.',
+        providerStatus,
+        providerCode,
+      }),
     };
   }
 };
