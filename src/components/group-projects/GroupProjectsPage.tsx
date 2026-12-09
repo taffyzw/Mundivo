@@ -262,9 +262,13 @@ export const GroupProjectsPage: React.FC = () => {
                         <p className="text-[10px] font-black uppercase tracking-[0.18em] text-[#1B3C2B]">{project.cropType}</p>
                         <h3 className="mt-1 text-lg font-black text-[#26332A]">{project.projectName}</h3>
                       </div>
-                      <div className="flex items-center gap-1 rounded-full bg-[#E5E0CE] px-2 py-1 text-[10px] font-black text-[#1B3C2B]">
-                        <ShieldCheck size={12} /> Verified
-                      </div>
+                      {project.demoData ? (
+                        <span className="rounded-full border border-sky-200 bg-sky-50 px-2 py-1 text-[10px] font-black text-sky-800">DEMO SAMPLE</span>
+                      ) : (
+                        <div className="flex items-center gap-1 rounded-full bg-[#E5E0CE] px-2 py-1 text-[10px] font-black text-[#1B3C2B]">
+                          <ShieldCheck size={12} /> Verified
+                        </div>
+                      )}
                     </div>
 
                     <div className="space-y-1 text-xs text-stone-600">
