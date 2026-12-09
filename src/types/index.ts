@@ -157,6 +157,8 @@ export interface InvestmentOpportunity {
   matchScore?: number;
   matchReasons?: string[];
   featured?: boolean;
+  /** Set to true for clearly-identified demo/testing opportunities. */
+  demoData?: boolean;
 }
 
 export type GroupProjectStatus = 'DRAFT' | 'PENDING_REVIEW' | 'OPEN' | 'FULLY_FUNDED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED';
@@ -221,6 +223,8 @@ export interface InvestorCard {
   experienceYears?: number;
   preferredSectors?: string[];
   verified?: boolean;
+  /** Set to true for clearly-identified demo/testing investor cards. */
+  demoData?: boolean;
 }
 
 export interface Swipe {
@@ -250,6 +254,8 @@ export interface Match {
   status: 'active' | 'invested' | 'archived';
   lastMessageSnippet?: string;
   lastMessageTime?: string;
+  /** Set to true for clearly-identified demo/testing matches. */
+  demoData?: boolean;
 }
 
 export interface Message {
@@ -327,6 +333,8 @@ export interface Product {
   isVerified?: boolean;
   reportCount?: number;
   createdAt: string;
+  /** Set to true for clearly-identified demo/testing products. */
+  demoData?: boolean;
 }
 
 export interface ProductInquiry {

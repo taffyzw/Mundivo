@@ -1,7 +1,7 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { AppProvider, useApp } from './context/AppContext';
 import { ThemeProvider } from './context/ThemeContext';
-import { Navbar } from './components/layout/Navbar';
+import { Sidebar } from './components/layout/Sidebar';
 import { BottomNav } from './components/layout/BottomNav';
 import { SiteFooter } from './components/layout/SiteFooter';
 import { LandingPage } from './components/landing/LandingPage';
@@ -32,6 +32,7 @@ import { CheckCircle2, AlertCircle, Info, AlertTriangle, LockKeyhole } from 'luc
 
 const MainContent: React.FC = () => {
   const { activeTab, toast, isAuthenticated, isAuthInitializing, currentRole, setIsAuthModalOpen, setActiveTab } = useApp();
+  const [sidebarOpen, setSidebarOpen] = useState(false);
 
   if (isAuthInitializing) {
     return <div className="min-h-screen grid place-items-center bg-[#F7F2E7] text-[#1B3C2B] text-sm font-bold">Securing your Mundivo session…</div>;
@@ -159,7 +160,7 @@ const MainContent: React.FC = () => {
   };
 
   return (
-    <div className="app-viewport min-h-dvh text-[var(--text)] flex flex-col font-sans pb-[calc(6.5rem+env(safe-area-inset-bottom))] md:pl-[264px]">
+    <div className="app-viewport min-h-dvh text-[var(--text)] font-sans pb-[calc(6.5rem+env(safe-area-inset-bottom))] relative flex flex-col">
       {/* Toast Notification Banner */}
       {toast && (
         <div
@@ -174,11 +175,15 @@ const MainContent: React.FC = () => {
         </div>
       )}
 
-      {/* Top Navbar */}
-      <Navbar />
+      {/* Sidebar (Android BottomNav remains a separate floating dock on Android) */}
+      <Sidebar
+        isOpen={sidebarOpen}
+        onClose={() => setSidebarOpen(false)}
+        onOpen={() => setSidebarOpen(true)}
+      />
 
       {/* Main View Router */}
-      <main className="mx-auto w-full max-w-[1500px] flex-1 px-4 py-6 sm:px-6 lg:px-8">
+      <main className="flex-1 min-w-0 px-4 py-6 sm:px-6 lg:px-8 md:pl-[264px]">
         {renderActiveView()}
       </main>
 

@@ -1,0 +1,4 @@
+2026-11-19 07:32:49 | MONITOR STARTED | /home/taffyzw/Projects/Farnivo/src
+2026-11-19 07:34:01 | CREATE | /home/taffyzw/Projects/Farnivo/src/monitor-test.txt
+2026-11-19 07:34:01 | ATTRIB | /home/taffyzw/Projects/Farnivo/src/monitor-test.txt
+2026-11-19 07:34:24 | DELETE | /home/taffyzw/Projects/Farnivo/src/monitor-test.txt

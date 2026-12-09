@@ -1,0 +1,20 @@
+[package]
+name = "mundivo"
+version = "1.2.0"
+description = "MUNDIVO agricultural workspace"
+authors = ["MUNDIVO"]
+license = ""
+repository = ""
+edition = "2021"
+rust-version = "1.77.2"
+
+[lib]
+name = "mundivo_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-opener = "2"

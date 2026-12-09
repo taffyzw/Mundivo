@@ -526,7 +526,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [activeSwipeIndex, setActiveSwipeIndex] = useState<number>(0);
   // Real discovery is backed by Supabase. Demo investor cards are intentionally
   // not seeded as if they were registered MUNDIVO users.
-  const [investorCards, setInvestorCards] = useState<InvestorCard[]>(() => []);
+  const [investorCards, setInvestorCards] = useState<InvestorCard[]>(() =>
+    DEMO_INVESTOR_CARDS,
+  );
   const [activeInvestorSwipeIndex, setActiveInvestorSwipeIndex] = useState<number>(0);
   const [selectedInvestor, setSelectedInvestor] = useState<InvestorCard | null>(null);
 

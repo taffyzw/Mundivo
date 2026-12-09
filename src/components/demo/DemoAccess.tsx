@@ -34,7 +34,7 @@ export const DemoAccess: React.FC = () => {
     <section
       id="demo-access"
       aria-label="Mundivo demo testing accounts"
-      className="mx-auto flex max-w-[1500px] flex-col items-center gap-4 px-4 py-8 sm:px-6 lg:px-8"
+      className="mx-auto flex max-w-[1500px] flex-col items-center gap-4 px-4 py-8 sm:px-6 lg:px-8 md:pl-[264px]"
     >
       <div className="flex w-full items-center justify-between gap-3 rounded-lg border border-[#C49A6C]/50 bg-[#F7F4EB]/40 px-4 py-3">
         <div className="flex items-center gap-2 text-[10px] font-black text-[#B65C45] uppercase tracking-wider">

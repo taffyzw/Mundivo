@@ -74,6 +74,11 @@ export const InvestorDetailModal: React.FC = () => {
             <div className="text-white">
               <h2 className="text-xl font-bold flex items-center gap-2 text-white">
                 {investor.name}
+                {investor.demoData && (
+                  <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-[#B65C45]/20 text-[#E5B4A4] border border-[#B65C45]/40 uppercase tracking-wider drop-shadow-md">
+                    DEMO
+                  </span>
+                )}
                 {investor.verified && (
                   <span className="inline-flex items-center gap-1 rounded-full border border-white/30 bg-white/15 px-2.5 py-0.5 text-[11px] font-bold text-white">
                     <ShieldCheck size={12} className="shrink-0" />

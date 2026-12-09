@@ -154,7 +154,14 @@ export const OpportunityDetailModal: React.FC = () => {
                       {opp.landTenure}
                     </span>
                   </div>
-                  <h2 className="text-xl sm:text-2xl font-black text-white tracking-tight">{opp.farmName}</h2>
+                  <h2 className="text-xl sm:text-2xl font-black text-white tracking-tight">
+                    {opp.farmName}
+                    {opp.demoData && (
+                      <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-[#B65C45]/20 text-[#E5B4A4] border border-[#B65C45]/40 uppercase tracking-wider drop-shadow-md ml-2">
+                        DEMO
+                      </span>
+                    )}
+                  </h2>
                   <p className="text-xs sm:text-sm text-stone-200 font-medium flex items-center gap-1">
                     <MapPin size={14} className="text-[#6F8B5E] shrink-0" />
                     <span>{opp.location}</span>
@@ -285,6 +292,11 @@ export const OpportunityDetailModal: React.FC = () => {
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-1.5">
                         <h4 className="font-black text-[#1B3C2B] text-sm sm:text-base">{opp.farmerName}</h4>
+                        {opp.demoData && (
+                          <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-[#B65C45]/10 text-[#B65C45] border border-[#B65C45]/30 uppercase tracking-wider">
+                            DEMO
+                          </span>
+                        )}
                         {opp.verificationStatus === 'verified' && (
                           <VerificationBadge type="verified_farmer" size="sm" showLabel={false} />
                         )}

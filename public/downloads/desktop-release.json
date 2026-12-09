@@ -1,0 +1,16 @@
+{
+  "app": "MUNDIVO",
+  "version": "1.2.0",
+  "platform": "linux",
+  "label": "Linux",
+  "builtAt": "2026-11-19T10:38:27.135Z",
+  "artifacts": [
+    {
+      "format": "APPIMAGE",
+      "fileName": "MUNDIVO-linux-x86_64.AppImage",
+      "sizeBytes": 119257592,
+      "sha256": "70a98b24592acf732530a4f52117ab1fd3bc0b747c983cdd129c574613a46281",
+      "source": "src-tauri/target/release/bundle/appimage/MUNDIVO_1.2.0_amd64.AppImage"
+    }
+  ]
+}

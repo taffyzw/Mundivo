@@ -458,9 +458,16 @@ const OpportunitySwipeCard: React.FC<OpportunitySwipeCardProps> = ({
               className="w-9 h-9 rounded-full object-cover border-2 border-[var(--border-strong)]"
             />
             <div className="text-right">
-              <span className="text-xs font-bold text-[var(--text-strong)] block leading-tight">
-                {opportunity.farmerName}
-              </span>
+              <div className="flex items-center gap-1.5">
+                <span className="text-xs font-bold text-[var(--text-strong)] block leading-tight">
+                  {opportunity.farmerName}
+                </span>
+                {opportunity.demoData && (
+                  <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-[#B65C45]/10 text-[#B65C45] border border-[#B65C45]/30 uppercase tracking-wider">
+                    DEMO
+                  </span>
+                )}
+              </div>
               <span className="text-[10px] text-[var(--text-muted)] font-medium">Farmer</span>
             </div>
           </div>
@@ -567,9 +574,16 @@ const InvestorSwipeCard: React.FC<InvestorSwipeCardProps> = ({
 
         {/* Bottom Hero Info on Image */}
         <div className="absolute bottom-3 left-4 right-4 text-white pointer-events-none">
-          <h2 className="text-xl sm:text-2xl font-extrabold leading-tight tracking-tight text-white drop-shadow-md">
-            {investor.name}
-          </h2>
+          <div className="flex items-center gap-1.5">
+            <h2 className="text-xl sm:text-2xl font-extrabold leading-tight tracking-tight text-white drop-shadow-md">
+              {investor.name}
+            </h2>
+            {investor.demoData && (
+              <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-[#B65C45]/20 text-[#E5B4A4] border border-[#B65C45]/40 uppercase tracking-wider drop-shadow-md">
+                DEMO
+              </span>
+            )}
+          </div>
           {investor.firmName && (
             <p className="text-xs text-[#E5E0CE] font-semibold flex items-center gap-1 mt-0.5">
               <Building size={12} />

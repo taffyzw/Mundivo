@@ -107,7 +107,14 @@ export const UserDiscovery: React.FC = () => {
                 className="h-12 w-12 rounded-full object-cover border border-gray-200"
               />
               <div className="min-w-0">
-                <p className="font-bold text-[#1B3C2B] truncate">{user.name}</p>
+                <div className="flex items-center gap-1.5">
+                  <p className="font-bold text-[#1B3C2B] truncate">{user.name}</p>
+                  {user.demoData && (
+                    <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-[#B65C45]/10 text-[#B65C45] border border-[#B65C45]/30 uppercase tracking-wider">
+                      DEMO
+                    </span>
+                  )}
+                </div>
                 <p className="text-xs text-stone-500 capitalize">{user.role}</p>
               </div>
             </div>
@@ -142,7 +149,14 @@ export const UserDiscovery: React.FC = () => {
                 className="h-14 w-14 rounded-full object-cover border border-gray-200"
               />
               <div>
-                <h3 className="text-lg font-bold text-[#1B3C2B]">{selectedUser.name}</h3>
+                <div className="flex items-center gap-1.5">
+                  <h3 className="text-lg font-bold text-[#1B3C2B]">{selectedUser.name}</h3>
+                  {selectedUser.demoData && (
+                    <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-[#B65C45]/10 text-[#B65C45] border border-[#B65C45]/30 uppercase tracking-wider">
+                      DEMO
+                    </span>
+                  )}
+                </div>
                 <p className="text-sm text-stone-500 capitalize">{selectedUser.role} · {selectedUser.city}</p>
               </div>
             </div>

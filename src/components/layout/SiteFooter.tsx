@@ -4,7 +4,7 @@ export const SiteFooter: React.FC = () => {
   const year = new Date().getFullYear();
 
   return (
-    <footer id="site-footer" className="border-t border-[var(--border-glass)] bg-[var(--surface-glass)] backdrop-blur-xl">
+    <footer id="site-footer" className="border-t border-[var(--border-glass)] bg-[var(--surface-glass)] backdrop-blur-xl md:pl-[264px]">
       <div className="mx-auto flex max-w-[1500px] flex-col gap-4 px-4 py-7 sm:px-6 md:flex-row md:items-center md:justify-between">
         <div className="flex items-center gap-3">
           <img src="/mundivo-symbol.png" alt="" className="h-10 w-10 object-contain" />

@@ -154,9 +154,16 @@ export const MatchesPage: React.FC = () => {
 
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center justify-between gap-1">
-                      <h3 className="text-base font-bold text-[#1B3C2B] truncate">
-                        {displayName}
-                      </h3>
+                      <div className="flex items-center gap-1.5">
+                        <h3 className="text-base font-bold text-[#1B3C2B] truncate">
+                          {displayName}
+                        </h3>
+                        {match.demoData && (
+                          <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-[#B65C45]/10 text-[#B65C45] border border-[#B65C45]/30 uppercase tracking-wider">
+                            DEMO
+                          </span>
+                        )}
+                      </div>
                       <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#E5E0CE] text-[#1B3C2B]">
                         🎉 Matched
                       </span>

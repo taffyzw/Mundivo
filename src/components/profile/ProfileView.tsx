@@ -135,7 +135,14 @@ export const ProfileView: React.FC = () => {
 
         <div className="flex-1 text-center sm:text-left space-y-1.5 min-w-0">
           <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
-            <h1 className="text-xl sm:text-2xl font-black text-[#1B3C2B] truncate">{currentUser.name}</h1>
+            <div className="flex items-center gap-1.5">
+              <h1 className="text-xl sm:text-2xl font-black text-[#1B3C2B] truncate">{currentUser.name}</h1>
+              {currentUser.demoData && (
+                <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-[#B65C45]/10 text-[#B65C45] border border-[#B65C45]/30 uppercase tracking-wider">
+                  DEMO
+                </span>
+              )}
+            </div>
             {currentUser.verificationStatus === 'verified' || currentUser.verified ? (
               <VerificationBadge
                 type={currentUser.role === 'farmer' ? 'verified_farmer' : 'verified_investor'}

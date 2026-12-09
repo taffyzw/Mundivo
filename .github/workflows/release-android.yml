@@ -1,0 +1,106 @@
+name: Release Android APK
+
+# A merge into main produces a push event on main, so this covers both direct
+# pushes and merged pull requests without building the same commit twice.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Do not cancel an in-flight release when a new commit lands. A queued build is
+# safer than a partially published one.
+concurrency:
+  group: android-release-main
+  cancel-in-progress: false
+
+jobs:
+  android:
+    name: Build, verify and publish signed APK
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+      VITE_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.VITE_SUPABASE_PUBLISHABLE_KEY }}
+      VITE_SITE_URL: ${{ secrets.VITE_SITE_URL }}
+      NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
+      NETLIFY_SITE_ID: ${{ secrets.NETLIFY_SITE_ID }}
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK packages
+        run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Restore release signing credentials
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [ -z "${ANDROID_KEYSTORE_BASE64:-}" ] \
+            || [ -z "${ANDROID_KEYSTORE_PASSWORD:-}" ] \
+            || [ -z "${ANDROID_KEY_ALIAS:-}" ] \
+            || [ -z "${ANDROID_KEY_PASSWORD:-}" ]; then
+            echo "Android signing secrets are missing." >&2
+            exit 1
+          fi
+          mkdir -p android/keystore
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > android/keystore/mundivo-release.jks
+          chmod 600 android/keystore/mundivo-release.jks
+          cat > android/keystore.properties <<EOF
+          storeFile=keystore/mundivo-release.jks
+          storePassword=${ANDROID_KEYSTORE_PASSWORD}
+          keyAlias=${ANDROID_KEY_ALIAS}
+          keyPassword=${ANDROID_KEY_PASSWORD}
+          EOF
+          chmod 600 android/keystore.properties
+
+      - name: Build, verify and stage signed APK
+        run: npm run android:release
+
+      - name: Verify staged artifact before publishing
+        run: npm run android:verify
+
+      - name: Upload APK artifact for audit
+        uses: actions/upload-artifact@v4
+        with:
+          name: mundivo-android-${{ github.sha }}
+          path: public/downloads/mundivo.apk
+          if-no-files-found: error
+
+      - name: Deploy production site and APK to Netlify
+        run: npx netlify deploy --prod --no-build --site "$NETLIFY_SITE_ID"
+
+      - name: Verify published APK checksum
+        run: |
+          set -euo pipefail
+          expected=$(node -p "require('./public/downloads/android-release.json').sha256")
+          actual=$(curl -fsSL "https://mundivo.netlify.app/downloads/mundivo.apk?ci=${GITHUB_SHA}" | sha256sum | cut -d' ' -f1)
+          if [ "$expected" != "$actual" ]; then
+            echo "Published APK checksum mismatch." >&2
+            exit 1
+          fi
