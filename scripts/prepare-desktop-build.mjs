@@ -14,7 +14,18 @@ import { fileURLToPath } from 'node:url';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm';
 
-const build = spawnSync(npm, ['run', 'build'], { cwd: root, stdio: 'inherit' });
+// Windows cannot launch .cmd files directly without a command shell.
+const build = spawnSync(npm, ['run', 'build'], {
+  cwd: root,
+  stdio: 'inherit',
+  shell: process.platform === 'win32',
+});
+
+if (build.error) {
+  console.error('[desktop] Failed to start the web build:', build.error.message);
+  process.exit(1);
+}
+
 if (build.status !== 0) {
   process.exit(build.status ?? 1);
 }
