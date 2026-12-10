@@ -64,6 +64,20 @@ import {
   reviewFarmerDocumentRecord,
   uploadFarmerDocumentToStorage,
 } from '../lib/farmerDocuments';
+import {
+  isOnlineNow,
+  onOnlineStatusChange,
+  enqueueSyncItem,
+  updateSyncItemStatus,
+  clearCompletedSyncItems,
+  writeSyncQueue,
+  getSyncSummary,
+  readDraft,
+  writeDraft,
+  removeDraft,
+  clearAllOfflineStorage,
+} from '../lib/offline';
+import { getOfflineAgronomyResponse } from '../lib/offlineKnowledge';
 
 interface AppContextType {
   currentUser: User;
@@ -218,6 +232,16 @@ interface AppContextType {
   isAiLoading: boolean;
   sendAiMessage: (message: string, imageBase64?: string) => Promise<void>;
   clearAiChat: () => void;
+
+  // Offline mode
+  isOnline: boolean;
+  syncQueueStatus: { pending: number; synced: number; failed: number; total: number };
+  enqueueSync: (type: string, payload: Record<string, unknown>) => import('../lib/offline').SyncItem | null;
+  markSyncItem: (itemId: string, status: 'synced' | 'failed', errorMessage?: string) => void;
+  saveDraft: (formKey: string, value: unknown) => void;
+  loadDraft: (formKey: string, fallback: unknown) => unknown;
+  clearDraft: (formKey: string) => void;
+  clearUserOfflineData: () => void;
   
   // Toast notifications
   toast: { message: string; type: 'success' | 'info' | 'warning' | 'error' } | null;
@@ -657,6 +681,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [aiMessages, setAiMessages] = useState<FarmAIChatMessage[]>(createInitialAiMessages);
   const [isAiLoading, setIsAiLoading] = useState(false);
 
+  // Offline Mode State
+  const [isOnline, setIsOnline] = useState<boolean>(isOnlineNow());
+  const [syncQueueStatus, setSyncQueueStatus] = useState<{
+    pending: number;
+    synced: number;
+    failed: number;
+    total: number;
+  }>({ pending: 0, synced: 0, failed: 0, total: 0 });
+
   // Toast handler
   const [toast, setToast] = useState<{ message: string; type: 'success' | 'info' | 'warning' | 'error' } | null>(null);
 
@@ -1039,6 +1072,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setIsAiLoading(false);
 
     ACCOUNT_SCOPED_STORAGE_KEYS.forEach((key) => localStorage.removeItem(key));
+    // Clear all cached offline data, drafts and sync queues so a shared
+    // device never exposes one account's cached information to another.
+    clearAllOfflineStorage();
   };
 
   const endAuthenticatedSession = () => {
@@ -3385,16 +3421,50 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setIsAiLoading(true);
 
     try {
-      // Call the Netlify function directly. The legacy /api/ai/chat route
-      // can reach the Express prototype authentication handler, which uses a
-      // separate in-memory cookie session and rejects Supabase-authenticated users.
-      // Direct function access avoids that unrelated legacy authentication layer.
-      const endpoint = isInstalledApp
-        ? `${MUNDIVO_WEB_ORIGIN}/.netlify/functions/farm-ai-chat`
-        : '/.netlify/functions/farm-ai-chat';
+      // Offline mode: use the local agricultural knowledge base when there is
+      // no network connection. The online Gemini route is preserved for when
+      // connectivity is available.
+      if (!isOnline) {
+        const offlineReply = getOfflineAgronomyResponse(message || 'general farming advice');
+        const aiReply: FarmAIChatMessage = {
+          id: `ai_resp_${Date.now()}`,
+          sender: 'ai',
+          text: offlineReply,
+          timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+          category: 'offline',
+        };
+        setAiMessages(prev => [...prev, aiReply]);
+        setIsAiLoading(false);
+        return;
+      }
+
+      // Resolve the Mundi AI endpoint by environment:
+      //   - Local development: Express /api/ai/chat (same origin, port 3000)
+      //   - Installed apps: production Netlify function URL
+      //   - Production web: relative Netlify function path
+      // The Supabase access token is forwarded only to the local Express route,
+      // where it is validated server-side. The Netlify function is unauthenticated
+      // by design (matches production behaviour).
+      const { data: { session } } = await supabase.auth.getSession();
+      const accessToken = session?.access_token ?? undefined;
+
+      let endpoint: string;
+      if (import.meta.env.DEV) {
+        endpoint = '/api/ai/chat';
+      } else if (isInstalledApp) {
+        endpoint = `${MUNDIVO_WEB_ORIGIN}/.netlify/functions/farm-ai-chat`;
+      } else {
+        endpoint = '/.netlify/functions/farm-ai-chat';
+      }
+
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (import.meta.env.DEV && accessToken) {
+        headers['Authorization'] = `Bearer ${accessToken}`;
+      }
+
       const response = await fetch(endpoint, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers,
         body: JSON.stringify({
           message,
           imageBase64,
@@ -3481,6 +3551,88 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     void refreshProducts();
     void refreshDiscoveryProfiles();
   }, [isAuthenticated]);
+
+  // Offline mode: monitor network status and sync queue.
+  useEffect(() => {
+    const unsubscribe = onOnlineStatusChange((online) => {
+      setIsOnline(online);
+      // When coming back online, refresh the sync queue status.
+      if (online && currentUser && currentUser.id !== 'guest') {
+        setSyncQueueStatus(getSyncSummary(currentUser.id));
+      }
+    });
+
+    // Initial sync queue status for the current user.
+    if (currentUser && currentUser.id !== 'guest') {
+      setSyncQueueStatus(getSyncSummary(currentUser.id));
+    }
+
+    return unsubscribe;
+  }, [currentUser]);
+
+  // ---------------------------------------------------------------------------
+  // Offline Mode: Sync Queue & Drafts
+  // ---------------------------------------------------------------------------
+
+  /**
+   * Queue an action for later synchronisation when connectivity returns.
+   * Duplicate pending operations are detected and rejected.
+   */
+  const enqueueSync = (type: string, payload: Record<string, unknown>) => {
+    if (!currentUser || currentUser.id === 'guest') return null;
+    const item = enqueueSyncItem(currentUser.id, type, payload);
+    setSyncQueueStatus(getSyncSummary(currentUser.id));
+    return item;
+  };
+
+  /**
+   * Mark a queued sync item as synced or failed.
+   */
+  const markSyncItem = (itemId: string, status: 'synced' | 'failed', errorMessage?: string) => {
+    if (!currentUser || currentUser.id === 'guest') return;
+    updateSyncItemStatus(currentUser.id, itemId, status, errorMessage);
+    setSyncQueueStatus(getSyncSummary(currentUser.id));
+    if (status === 'synced') {
+      clearCompletedSyncItems(currentUser.id);
+      setSyncQueueStatus(getSyncSummary(currentUser.id));
+    }
+  };
+
+  /**
+   * Save a draft for offline editing. Drafts are user-scoped and cleared on sign-out.
+   */
+  const saveDraft = (formKey: string, value: unknown) => {
+    if (!currentUser || currentUser.id === 'guest') return;
+    writeDraft(currentUser.id, formKey, value);
+  };
+
+  /**
+   * Load a previously saved draft.
+   */
+  const loadDraft = (formKey: string, fallback: unknown): unknown => {
+    if (!currentUser || currentUser.id === 'guest') return fallback;
+    return readDraft(currentUser.id, formKey, fallback);
+  };
+
+  /**
+   * Remove a draft after successful submission.
+   */
+  const clearDraft = (formKey: string) => {
+    if (!currentUser || currentUser.id === 'guest') return;
+    removeDraft(currentUser.id, formKey);
+  };
+
+  /**
+   * Clear all offline data for the current user (called on sign-out).
+   */
+  const clearUserOfflineData = () => {
+    if (!currentUser || currentUser.id === 'guest') return;
+    // Clear sync queue and drafts for this user.
+    writeSyncQueue(currentUser.id, []);
+    // Note: clearAllOfflineStorage() clears everything; we preserve cross-user
+    // items like the pending auth flow by only resetting this user's keys.
+    setSyncQueueStatus({ pending: 0, synced: 0, failed: 0, total: 0 });
+  };
 
   return (
     <AppContext.Provider
@@ -3601,6 +3753,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         isAiLoading,
         sendAiMessage,
         clearAiChat,
+        // Offline mode
+        isOnline,
+        syncQueueStatus,
+        enqueueSync,
+        markSyncItem,
+        saveDraft,
+        loadDraft,
+        clearDraft,
+        clearUserOfflineData,
         toast,
         showToast,
         opportunityFilters,

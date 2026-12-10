@@ -1,0 +1,132 @@
+name: Build Windows installers
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - feature/mundivo-offline-mode
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-build-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  windows:
+    name: Windows 64-bit (NSIS + MSI)
+    runs-on: windows-latest
+    timeout-minutes: 60
+    env:
+      CARGO_TERM_COLOR: always
+      NODE_OPTIONS: --max-old-space-size=4096
+      VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+      VITE_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.VITE_SUPABASE_PUBLISHABLE_KEY }}
+      VITE_SITE_URL: ${{ secrets.VITE_SITE_URL }}
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install JavaScript dependencies (lockfile)
+        run: npm ci
+
+      - name: Run tests
+        run: npm test
+
+      - name: Run TypeScript/build checks
+        run: npm run lint
+
+      - name: Set up Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+
+      - name: Cache Rust build
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+          key: windows-x64-msvc
+
+      - name: Set up MSVC build tools
+        uses: ilammy/msvc-dev-cmd@v1
+
+      - name: Ensure WiX Toolset is available (for MSI)
+        shell: pwsh
+        run: |
+          $candle = Get-Command candle.exe -ErrorAction SilentlyContinue
+          $light = Get-Command light.exe -ErrorAction SilentlyContinue
+          if ($candle -and $light) {
+            Write-Host "WiX Toolset already available: $($candle.Source)"
+          } else {
+            Write-Host "WiX Toolset not found; installing via Chocolatey..."
+            choco install wixtoolset -y --no-progress
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+
+      - name: Ensure WebView2 runtime is available
+        shell: pwsh
+        run: |
+          $clientKey = 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}'
+          $machineKey = 'HKLM:\SOFTWARE\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}'
+          if ((Test-Path $clientKey) -or (Test-Path $machineKey)) {
+            Write-Host 'WebView2 runtime already installed.'
+          } else {
+            Write-Host 'WebView2 runtime not detected; installing Evergreen bootstrapper...'
+            $installer = Join-Path $env:TEMP 'MicrosoftEdgeWebview2Setup.exe'
+            Invoke-WebRequest -Uri 'https://go.microsoft.com/fwlink/p/?LinkId=2124703' -OutFile $installer
+            Start-Process -FilePath $installer -ArgumentList '/silent','/install' -Wait
+          }
+
+      - name: Build Windows installers (NSIS + MSI)
+        shell: pwsh
+        run: |
+          npx tauri build --target x86_64-pc-windows-msvc --bundles nsis,msi
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Collect installers with required names
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $bundleRoot = Join-Path $PWD 'src-tauri\target\x86_64-pc-windows-msvc\release\bundle'
+          if (-not (Test-Path $bundleRoot)) {
+            # Fallback for default target layout
+            $bundleRoot = Join-Path $PWD 'src-tauri\target\release\bundle'
+          }
+          Write-Host "Bundle root: $bundleRoot"
+
+          $exe = Get-ChildItem -Path $bundleRoot -Recurse -File -Filter *.exe |
+            Where-Object { $_.Name -match 'setup' -or $_.FullName -match '\\nsis\\' } |
+            Sort-Object LastWriteTime -Descending |
+            Select-Object -First 1
+          $msi = Get-ChildItem -Path $bundleRoot -Recurse -File -Filter *.msi |
+            Sort-Object LastWriteTime -Descending |
+            Select-Object -First 1
+
+          if (-not $exe) { throw "NSIS .exe installer not found under $bundleRoot" }
+          if (-not $msi) { throw "MSI installer not found under $bundleRoot" }
+
+          $out = Join-Path $PWD 'windows-installers'
+          New-Item -ItemType Directory -Force -Path $out | Out-Null
+          Copy-Item -Path $exe.FullName -Destination (Join-Path $out 'MUNDIVO-Windows-Setup.exe') -Force
+          Copy-Item -Path $msi.FullName -Destination (Join-Path $out 'MUNDIVO-Windows.msi') -Force
+
+          Write-Host "Selected EXE: $($exe.FullName)"
+          Write-Host "Selected MSI: $($msi.FullName)"
+          Get-ChildItem $out | Select-Object Name, Length, LastWriteTime | Format-Table -AutoSize
+
+      - name: Upload Windows installers
+        uses: actions/upload-artifact@v4
+        with:
+          name: MUNDIVO-Windows-installers
+          if-no-files-found: error
+          path: |
+            windows-installers/MUNDIVO-Windows-Setup.exe
+            windows-installers/MUNDIVO-Windows.msi

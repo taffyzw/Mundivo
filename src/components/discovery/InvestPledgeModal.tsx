@@ -15,7 +15,7 @@ export const InvestPledgeModal: React.FC<InvestPledgeModalProps> = ({
   isOpen,
   onClose,
 }) => {
-  const { createPledge } = useApp();
+  const { createPledge, isOnline, showToast } = useApp();
   const [pledgeAmount, setPledgeAmount] = useState<number>(() =>
     opportunity ? Math.round(opportunity.fundingRequired * 0.2) : 2500
   );
@@ -32,6 +32,12 @@ export const InvestPledgeModal: React.FC<InvestPledgeModalProps> = ({
   const handlePledgeSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!agreedToTerms) return;
+    // Investment pledges are a financial/server-side operation and must never
+    // be simulated as successful while offline.
+    if (!isOnline) {
+      showToast('Investment pledges require an internet connection. Please reconnect and try again.', 'warning');
+      return;
+    }
     createPledge(pledgeAmount, opportunity, notes);
     onClose();
   };
@@ -168,6 +174,12 @@ export const InvestPledgeModal: React.FC<InvestPledgeModalProps> = ({
           {/* Disclaimer & Risk Acceptance */}
           <InvestmentDisclaimer compact />
 
+          {!isOnline && (
+            <div className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs font-semibold text-amber-800">
+              You are offline. Investment pledges need an internet connection and cannot be completed right now.
+            </div>
+          )}
+
           <label className="flex items-start gap-2.5 cursor-pointer text-xs text-stone-700 font-medium select-none">
             <input
               id="pledge-terms-checkbox"
@@ -194,11 +206,11 @@ export const InvestPledgeModal: React.FC<InvestPledgeModalProps> = ({
             <button
               type="submit"
               id="submit-pledge-btn"
-              disabled={!agreedToTerms || pledgeAmount <= 0}
+              disabled={!agreedToTerms || pledgeAmount <= 0 || !isOnline}
               className="px-6 py-2.5 text-xs sm:text-sm font-black text-white bg-[#1B3C2B] hover:bg-[#142E21] disabled:opacity-40 disabled:cursor-not-allowed rounded-xl shadow-md transition-colors flex items-center gap-2"
             >
               <Check size={18} />
-              <span>Confirm Expression of Interest</span>
+              <span>{isOnline ? 'Confirm Expression of Interest' : 'Requires internet connection'}</span>
             </button>
           </div>
         </form>

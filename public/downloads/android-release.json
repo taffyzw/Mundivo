@@ -4,9 +4,9 @@
   "legacyFileName": "mundivo-android.apk",
   "versionCode": 3,
   "versionName": "1.2.0",
-  "sizeBytes": 24940674,
-  "sha256": "de62f0e0ca1ef02dae7434f8203ad94dc7458bcc1743b6705fece9e9e99ce6ad",
+  "sizeBytes": 31922677,
+  "sha256": "600684dcb991d0c12dd0e0d8ecbf787f60e321add77fa7955f6c8e6cba547dd3",
   "signed": true,
-  "builtAt": "2026-11-23T06:48:45.756Z",
+  "builtAt": "2026-12-09T06:17:54.606Z",
   "downloadPath": "/downloads/mundivo.apk"
 }

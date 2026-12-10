@@ -2,13 +2,13 @@
   "schemaVersion": 1,
   "app": "MUNDIVO",
   "appVersion": "1.2.0",
-  "generatedAt": "2026-12-09T03:38:14.739Z",
+  "generatedAt": "2026-12-09T11:48:57.283Z",
   "platforms": {
     "android": {
       "status": "available",
       "version": "1.2.0",
       "versionCode": 3,
-      "builtAt": "2026-11-23T06:48:45.756Z",
+      "builtAt": "2026-12-09T06:17:54.606Z",
       "signed": true,
       "artifacts": [
         {
@@ -17,8 +17,8 @@
           "fileName": "mundivo.apk",
           "url": "/downloads/mundivo.apk",
           "mime": "application/vnd.android.package-archive",
-          "sizeBytes": 24940674,
-          "sha256": "de62f0e0ca1ef02dae7434f8203ad94dc7458bcc1743b6705fece9e9e99ce6ad"
+          "sizeBytes": 31922677,
+          "sha256": "600684dcb991d0c12dd0e0d8ecbf787f60e321add77fa7955f6c8e6cba547dd3"
         }
       ],
       "note": "Signed release APK for Android 7.0 and newer."
@@ -37,8 +37,8 @@
           "fileName": "MUNDIVO-linux-x86_64.AppImage",
           "url": "/downloads/MUNDIVO-linux-x86_64.AppImage",
           "mime": "application/vnd.appimage",
-          "sizeBytes": 119257592,
-          "sha256": "70a98b24592acf732530a4f52117ab1fd3bc0b747c983cdd129c574613a46281"
+          "sizeBytes": 131852792,
+          "sha256": "dcb0ac5dbaf38fd2b0148db6e041be7edc8331427ddbe35c2d2560201a70963e"
         }
       ],
       "note": "Packages built from the shared MUNDIVO desktop application."

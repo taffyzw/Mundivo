@@ -2,12 +2,15 @@ import express from "express";
 import path from "path";
 import { createServer as createViteServer } from "vite";
 import { GoogleGenAI } from "@google/genai";
+import { createClient } from "@supabase/supabase-js";
 import dotenv from "dotenv";
 import crypto from "crypto";
 import fs from "fs";
 import multer from "multer";
 
 dotenv.config();
+
+dotenv.config({ path: '.env.local', override: false });
 
 const app = express();
 const PORT = 3000;
@@ -625,6 +628,64 @@ function getGenAI(): GoogleGenAI | null {
   return genAIClient;
 }
 
+// Server-side Supabase client used to validate access tokens on local routes.
+// Uses the anon/publishable key; getUser verifies the JWT against Supabase Auth.
+const supabaseUrl = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL;
+const supabaseAnonKey = process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_PUBLISHABLE_KEY;
+const supabaseServer = (supabaseUrl && supabaseAnonKey)
+  ? createClient(supabaseUrl, supabaseAnonKey, { auth: { persistSession: false } })
+  : null;
+
+/**
+ * Validate a Supabase access token from the Authorization header and map the
+ * authenticated user to the local Account shape. Returns null when the token is
+ * missing, invalid, or Supabase is not configured. Never trusts a user ID
+ * supplied by the frontend.
+ */
+async function getSupabaseUserFromRequest(req: express.Request): Promise<Account | null> {
+  const authHeader = req.headers.authorization;
+  if (!authHeader || !authHeader.startsWith('Bearer ') || !supabaseServer) return null;
+  const token = authHeader.slice(7).trim();
+  if (!token) return null;
+
+  try {
+    const { data: { user }, error } = await supabaseServer.auth.getUser(token);
+    if (error || !user) return null;
+
+    // Resolve the user's role from the profiles table (RLS permits self-read).
+    let role: AccountRole = 'farmer';
+    try {
+      const { data: profile } = await supabaseServer
+        .from('profiles')
+        .select('role')
+        .eq('id', user.id)
+        .single();
+      const profileRole = profile?.role as string | undefined;
+      if (profileRole === 'admin' || profileRole === 'investor' || profileRole === 'farmer') {
+        role = profileRole;
+      }
+    } catch {
+      // Profile lookup is best-effort; default to farmer.
+    }
+
+    return {
+      id: user.id,
+      name: String(
+        (user.user_metadata as Record<string, unknown> | undefined)?.full_name
+          || (user.user_metadata as Record<string, unknown> | undefined)?.name
+          || user.email
+          || 'User',
+      ),
+      email: user.email ?? '',
+      role,
+      passwordHash: '',
+      createdAt: user.created_at ?? new Date().toISOString().slice(0, 10),
+    };
+  } catch {
+    return null;
+  }
+}
+
 // Health check endpoint
 app.get("/api/health", (req, res) => {
   const apiKey = process.env.GEMINI_API_KEY;
@@ -639,7 +700,13 @@ app.get("/api/health", (req, res) => {
 
 // Farm AI Chat Endpoint
 app.post("/api/ai/chat", async (req, res) => {
-  const account = getSessionUser(req);
+  // Preserve existing Express session authentication.
+  let account = getSessionUser(req);
+  // Additionally recognise a Supabase-authenticated user via a validated
+  // Bearer access token. Never trust a user ID supplied by the frontend.
+  if (!account) {
+    account = await getSupabaseUserFromRequest(req);
+  }
   if (!account) return res.status(401).json({ error: "Sign in to use Mundi." });
   const { message = "", conversationHistory = [], imageBase64, imageMimeType } = req.body || {};
 

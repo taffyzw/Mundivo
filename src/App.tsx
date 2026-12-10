@@ -31,7 +31,7 @@ import { isAndroid, isInstalledApp } from './lib/platform';
 import { CheckCircle2, AlertCircle, Info, AlertTriangle, LockKeyhole } from 'lucide-react';
 
 const MainContent: React.FC = () => {
-  const { activeTab, toast, isAuthenticated, isAuthInitializing, currentRole, setIsAuthModalOpen, setActiveTab } = useApp();
+  const { activeTab, toast, isAuthenticated, isAuthInitializing, currentRole, setIsAuthModalOpen, setActiveTab, isOnline } = useApp();
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
   if (isAuthInitializing) {
@@ -172,6 +172,18 @@ const MainContent: React.FC = () => {
           {toast.type === 'warning' && <AlertTriangle size={18} className="text-[#C49A6C] shrink-0" />}
           {toast.type === 'error' && <AlertCircle size={18} className="text-[#B65C45] shrink-0" />}
           <p className="text-xs font-semibold text-[#26332A] leading-snug">{toast.message}</p>
+        </div>
+      )}
+
+      {/* Online / offline connection indicator */}
+      {!isOnline && (
+        <div
+          id="offline-indicator"
+          role="status"
+          className="fixed left-1/2 top-3 z-50 -translate-x-1/2 md:left-[calc(50%+132px)] flex items-center gap-2 rounded-full border border-amber-300 bg-amber-50 px-4 py-2 text-xs font-bold text-amber-900 shadow-md"
+        >
+          <span className="h-2 w-2 rounded-full bg-amber-500" />
+          <span>Offline — showing saved data. Mundi uses the offline assistant.</span>
         </div>
       )}
 
